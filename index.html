@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Neon Reels — Level Up Slots</title>
+<link rel="stylesheet" href="css/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>" />
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+
+<main class="machine">
+  <header class="machine__head">
+    <h1 class="logo" id="logo">NEON<span>REELS</span></h1>
+    <div class="balance">
+      <span class="balance__label">Balance</span>
+      <span class="balance__value" id="balance">1000</span>
+    </div>
+  </header>
+
+  <nav class="cabinets" id="cabinets" aria-label="Choose a cabinet"></nav>
+
+  <section class="progress">
+    <div class="progress__row">
+      <span class="progress__level">LV<b id="level">1</b></span>
+      <span class="progress__grid" id="grid-size">3 × 3 grid</span>
+      <div class="progress__spacer"></div>
+      <button class="btn btn--ghost" id="progress-reset">Reset level</button>
+    </div>
+    <div class="xpbar">
+      <div class="xpbar__fill" id="xp-fill"></div>
+      <span class="xpbar__text" id="xp-text">0 / 60 XP</span>
+    </div>
+    <ul class="features" id="features" aria-label="Wild tiers"></ul>
+  </section>
+
+  <section class="cabinet">
+    <div class="marquee">
+      <div class="marquee__text" id="marquee">Press spin to play</div>
+    </div>
+
+    <div class="grid" id="grid">
+      <div class="reels" id="reels" role="group" aria-label="Slot reels"></div>
+      <svg class="paylines" id="paylines" aria-hidden="true"></svg>
+    </div>
+
+    <div class="linelegend" id="linelegend" aria-live="polite"></div>
+  </section>
+
+  <section class="controls">
+    <div class="linepick">
+      <span class="linepick__label">Lines</span>
+      <div class="seg" id="lines-seg" role="group" aria-label="Active paylines"></div>
+    </div>
+
+    <div class="bet">
+      <button class="btn btn--step" id="bet-down" aria-label="Decrease bet">&minus;</button>
+      <div class="bet__display">
+        <span class="bet__label">Bet / line</span>
+        <span class="bet__value" id="bet">1</span>
+        <span class="bet__total" id="bet-total">8 total</span>
+      </div>
+      <button class="btn btn--step" id="bet-up" aria-label="Increase bet">+</button>
+    </div>
+
+    <button class="btn btn--spin" id="spin">SPIN</button>
+
+    <div class="aux">
+      <button class="btn btn--toggle" id="auto" aria-pressed="false">Auto <span id="auto-count"></span></button>
+      <button class="btn btn--toggle" id="sound" aria-pressed="false">Sound: off</button>
+      <button class="btn btn--toggle" id="help">Paytable</button>
+      <button class="btn btn--toggle" id="reset">Reset</button>
+    </div>
+  </section>
+
+  <section class="paytable" id="paytable" hidden>
+    <h2>Paytable</h2>
+    <p class="paytable__note" id="paytable-note"></p>
+    <ul class="paylist" id="paylist"></ul>
+    <h3 class="paytable__sub">Wild tiers</h3>
+    <ul class="wildlist" id="wildlist"></ul>
+    <h3 class="paytable__sub">Paylines</h3>
+    <div class="linegrid" id="linegrid"></div>
+  </section>
+
+  <footer class="keys">Space / Enter to spin &middot; ↑ ↓ to change bet &middot; XP grows the grid</footer>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="minigame" id="minigame" role="dialog" aria-modal="true" aria-label="Mini game"></div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="js/audio.js"></script>
+<script src="js/model.js"></script>
+<script src="js/minigames.js"></script>
+<script src="js/slots.js"></script>
+</body>
+</html>
