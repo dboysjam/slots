@@ -432,6 +432,7 @@
         base: opts.base,
         level: opts.level,
         initialColumn: opts.initialColumn,
+        initialColumns: opts.initialColumns,
         extra: foot,
         end: function (value, cls, label) {
           if (settled) return;
@@ -470,7 +471,10 @@
     var spins = M.STICKY_SPINS;
     var theme = window.NeonReels && window.NeonReels.state.theme;
     var baseWild = M.theme(theme).baseWild;
-    var columnMode = opts.initialColumn >= 0 && opts.initialColumn < reels;
+    var initialColumns = Array.isArray(opts.initialColumns)
+      ? opts.initialColumns
+      : opts.initialColumn >= 0 && opts.initialColumn < reels ? [opts.initialColumn] : [];
+    var columnMode = initialColumns.length > 0;
     var scopy = columnMode ? cab("column") : cab("sticky");
     var pool = M.buildPool(opts.level, theme);
     var lines = M.stickyLines(reels, rows);
@@ -480,7 +484,7 @@
     var i, r;
 
     for (i = 0; i < reels; i++) {
-      var isInitialColumn = columnMode && i === opts.initialColumn;
+      var isInitialColumn = columnMode && initialColumns.indexOf(i) !== -1;
       locked.push([isInitialColumn, isInitialColumn, isInitialColumn]);
     }
 
@@ -675,10 +679,18 @@
     dash: function (opts) { return play(emberRun, opts); },
     sticky: function (opts) { return play(sticky, opts); },
     column: function (opts) {
+      var initialColumns = [];
+      if (Array.isArray(opts.initialColumns)) {
+        for (var i = 0; i < Math.min(opts.initialColumns.length, M.STICKY_REELS); i++) {
+          initialColumns.push(i);
+        }
+      } else if (opts.column >= 0) {
+        initialColumns.push(opts.column % M.STICKY_REELS);
+      }
       return play(sticky, {
         base: opts.base,
         level: opts.level,
-        initialColumn: opts.column % M.STICKY_REELS
+        initialColumns: initialColumns
       });
     },
     close: close,

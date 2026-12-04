@@ -153,7 +153,9 @@ const ok = (label, cond, extra) => {
   ok('minimum bet is one cent', (await page.locator('#bet').innerText()) === '$0.01');
   ok('bet total is eight cents', (await page.locator('#bet-total').innerText()) === '$0.08 total');
   ok('8 wild tiers listed', await page.locator('#features .feature').count() === 8);
-  ok('only level 1 wild unlocked', await page.locator('#features .feature.is-on').count() === 1);
+  ok('column banner is available from level 1',
+    await page.locator('#features .feature').filter({ hasText: 'Column Banner' })
+      .evaluate(el => el.classList.contains('is-on')));
   ok('balance is formatted as dollars',
      (await page.locator('#balance').innerText()) === '$10.00');
   for (let click = 0; click < 9; click++) await page.click('#balance-amount');
@@ -634,35 +636,109 @@ const ok = (label, cond, extra) => {
   ok('wild rows visible in paytable', await page.locator('#wildlist .wildrow').count() === 8);
 
   const columnModel = await page.evaluate(() => {
-    const level = 18;
+    const level = 1;
     const wild = NeonReels.model.wildsAt(level, NeonReels.state.theme)
       .find(symbol => symbol.feature === 'column');
     const pool = NeonReels.model.buildPool(level, NeonReels.state.theme);
-    const rolls = Array(9).fill(0.5).concat([0.01, 0.5]);
-    const columns = NeonReels.model.randomColumns(3, pool, () => rolls.shift() || 0.5, wild);
-    const index = NeonReels.model.columnIndex(columns);
+    const makeColumns = count => {
+      const countRoll = [0.1, 0.5, 0.9][count - 1];
+      const rolls = Array(9).fill(0.5).concat([0.01, countRoll, 0, 0, 0]);
+      const columns = NeonReels.model.randomColumns(3, pool, () =>
+        rolls.length ? rolls.shift() : 0.5, wild);
+      return {
+        columns,
+        indexes: NeonReels.model.columnIndexes(columns),
+        trigger: NeonReels.model.featureTrigger(columns)
+      };
+    };
+    const one = makeColumns(1);
+    const two = makeColumns(2);
+    const three = makeColumns(3);
+    const full = three.indexes.length === 3 && three.indexes.every(index =>
+      three.columns[index].length === 3 &&
+      three.columns[index].every(symbol => symbol.feature === 'column'));
     return {
-      trigger: NeonReels.model.featureTrigger(columns),
-      index,
-      full: columns[index].length === 3 &&
-        columns[index].every(symbol => symbol.feature === 'column'),
+      oneCount: one.indexes.length,
+      oneTrigger: one.trigger,
+      twoCount: two.indexes.length,
+      twoTrigger: two.trigger,
+      threeCount: three.indexes.length,
+      threeTrigger: three.trigger,
+      full,
       poolExcludesColumn: !pool.some(symbol => symbol.feature === 'column'),
-      singleSymbolAcrossRows: columns[index].every(symbol => symbol === wild),
       bannerName: wild.name,
-      partialTrigger: NeonReels.model.featureTrigger(columns.map((column, i) => {
+      partialTrigger: NeonReels.model.featureTrigger(three.columns.map((column, i) => {
+        if (!three.indexes.includes(i)) return column;
         const copy = column.slice();
-        if (i === index) copy[0] = pool[0];
+        copy[0] = pool[0];
         return copy;
       }))
     };
   });
-  ok('one banner symbol fills the reel and triggers the feature',
-    columnModel.trigger === 'column' && columnModel.index === 1 &&
+  ok('one or two banners do not unlock Sticky Wilds',
+    columnModel.oneCount === 1 && columnModel.oneTrigger === null &&
+      columnModel.twoCount === 2 && columnModel.twoTrigger === null,
+    JSON.stringify(columnModel));
+  ok('three full banner columns unlock Sticky Wilds',
+    columnModel.threeCount === 3 && columnModel.threeTrigger === 'column' &&
       columnModel.full && columnModel.poolExcludesColumn &&
-      columnModel.singleSymbolAcrossRows &&
       columnModel.bannerName === 'Column Banner' &&
       columnModel.partialTrigger !== 'column',
     JSON.stringify(columnModel));
+
+  const bannerNearMiss = await page.evaluate(async () => {
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const size = NeonReels.model.gridSize(NeonReels.state.level);
+    const originalRandom = Math.random;
+    let calls = 0;
+    Math.random = () => {
+      calls++;
+      if (calls <= size * size) return 0.5;
+      if (calls === size * size + 1) return 0.01;
+      if (calls === size * size + 2) return 0.5;
+      return 0;
+    };
+    document.getElementById('spin').click();
+    Math.random = originalRandom;
+
+    const revealOrder = [];
+    let maxLitReels = 0;
+    let bannersAtFirstLight = null;
+    let shinyLight = false;
+    while (NeonReels.state.spinning) {
+      const active = Array.from(document.querySelectorAll('.reel.is-suspense'))
+        .map(reel => Number(reel.dataset.reel));
+      maxLitReels = Math.max(maxLitReels, active.length);
+      if (active.length) {
+        if (bannersAtFirstLight === null) {
+          bannersAtFirstLight = document.querySelectorAll('.reel.is-column-wild').length;
+        }
+        const activeReel = active[0];
+        if (revealOrder[revealOrder.length - 1] !== activeReel) revealOrder.push(activeReel);
+        const style = getComputedStyle(document.querySelector('.reel.is-suspense'));
+        shinyLight = shinyLight || style.animationName === 'banner-suspense-glow';
+      }
+      await sleep(20);
+    }
+
+    return {
+      size,
+      bannerCount: NeonReels.model.columnIndexes(NeonReels.state.grid).length,
+      revealOrder,
+      maxLitReels,
+      bannersAtFirstLight,
+      shinyLight,
+      bonusOpened: MiniGames.isOpen()
+    };
+  });
+  ok('two banners reveal remaining reels sequentially with a shiny light',
+    bannerNearMiss.bannerCount === 2 &&
+      bannerNearMiss.revealOrder.length === bannerNearMiss.size - 2 &&
+      bannerNearMiss.maxLitReels === 1 &&
+      bannerNearMiss.bannersAtFirstLight === 2 &&
+      bannerNearMiss.shinyLight &&
+      !bannerNearMiss.bonusOpened,
+    JSON.stringify(bannerNearMiss));
 
   const columnGame = await page.evaluate(async () => {
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -673,17 +749,17 @@ const ok = (label, cond, extra) => {
       calls++;
       if (calls <= size * size) return 0.5;
       if (calls === size * size + 1) return 0.01;
-      if (calls === size * size + 2) return 0.55;
-      return 0.5;
+      if (calls === size * size + 2) return 0.9;
+      return 0;
     };
     document.getElementById('spin').click();
     Math.random = originalRandom;
     for (let i = 0; i < 120 && !window.MiniGames.isOpen(); i++) await sleep(100);
     if (!window.MiniGames.isOpen()) return { opened: false };
     const title = document.querySelector('.minigame__title').textContent;
-    const column = NeonReels.model.columnIndex(NeonReels.state.grid);
-    const fullColumn = column >= 0 &&
-      NeonReels.state.grid[column].every(symbol => symbol.feature === 'column');
+    const bannerColumns = NeonReels.model.columnIndexes(NeonReels.state.grid);
+    const fullColumns = bannerColumns.length === 3 && bannerColumns.every(column =>
+      NeonReels.state.grid[column].every(symbol => symbol.feature === 'column'));
     const banners = document.querySelectorAll('.reel.is-column-wild .column-banner');
     const banner = banners[0];
     const bannerHeight = banner ? banner.getBoundingClientRect().height : 0;
@@ -721,19 +797,19 @@ const ok = (label, cond, extra) => {
       .find(button => button.textContent === 'Continue');
     if (continueButton && !continueButton.disabled) continueButton.click();
     await sleep(100);
-    return { opened: true, title, column, fullColumn, bannerCount: banners.length,
+    return { opened: true, title, bannerColumns, fullColumns, bannerCount: banners.length,
       bannerLabel: banner && banner.getAttribute('aria-label'), bannerHeight, reelHeight,
       startingWilds, won,
       visibleMotion, lockedStayedStill, rollingDown,
       closed: !window.MiniGames.isOpen() };
   });
-  ok('column trigger starts a sticky-wild bonus with a locked reel',
+  ok('three banners start Sticky Wilds with three locked reels',
     columnGame.opened && columnGame.title === 'STICKY COLUMN' &&
-      columnGame.column === 5 && columnGame.fullColumn &&
-      columnGame.startingWilds === 3 && columnGame.won && columnGame.closed,
+      columnGame.fullColumns &&
+      columnGame.startingWilds === 9 && columnGame.won && columnGame.closed,
     JSON.stringify(columnGame));
-  ok('one banner icon spans the full landed reel',
-    columnGame.bannerCount === 1 && columnGame.bannerLabel === 'Column Banner' &&
+  ok('all three banner icons span their landed reels',
+    columnGame.bannerCount === 3 && columnGame.bannerLabel === 'Column Banner' &&
       columnGame.reelHeight > 0 &&
       columnGame.bannerHeight > columnGame.reelHeight - 12 &&
       columnGame.bannerHeight <= columnGame.reelHeight,
@@ -841,8 +917,9 @@ const ok = (label, cond, extra) => {
     const bombIndex = pool.findIndex(s => s.feature === 'mine');
     Math.random = () => (bombIndex + 0.5) / pool.length;
     document.getElementById('spin').click();
-    Math.random = realRandom;
+    Math.random = () => 0;
     for (let i = 0; i < 60 && !window.MiniGames.isOpen(); i++) await sleep(100);
+    Math.random = realRandom;
     if (!window.MiniGames.isOpen()) return { opened: false };
     const tiles = document.querySelectorAll('.mine').length;
     const cashBefore = document.querySelector('.minigame__cash').disabled;
@@ -1032,7 +1109,6 @@ const ok = (label, cond, extra) => {
 
   // ---- auto play ----
   await page.click('#auto');
-  await page.waitForTimeout(4000);
   ok('auto engaged', (await page.locator('#auto').getAttribute('aria-pressed')) === 'true');
   await page.click('#auto');
   await page.waitForFunction(() => !NeonReels.state.spinning);

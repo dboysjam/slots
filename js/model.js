@@ -31,7 +31,7 @@
   var HUNT_EXPECTED_MATCHES = 0.115;
   var HUNT_CHOICES = 10;
   var HUNT_TILES = 36;
-  var COLUMN_WILD_UNLOCK = 18;
+  var COLUMN_WILD_UNLOCK = 1;
   var COLUMN_TRIGGER_RATE = 0.04;
   var MINE_HOUSE = 0.86;
   var MINE_TILES = 25;
@@ -617,7 +617,7 @@
     t.announce.column = "🏳️ Column Banner — Sticky Wilds!";
     t.games.column = {
       title: "STICKY COLUMN",
-      sub: "A full column of wilds is locked in. Spin to stick more wilds and grow the prize."
+      sub: "Three full columns of wilds are locked in. Spin to stick more wilds and grow the prize."
     };
     t.symbols.forEach(function (s) { s.isWild = false; });
     t.wilds.forEach(function (s) { s.isWild = true; });
@@ -739,11 +739,20 @@
       cols.push(col);
     }
 
-    if (columnWild) {
+    if (columnWild && size > 0) {
       var roll = typeof rnd === "function" ? rnd : typeof rnd === "number" ? function () { return rnd; } : Math.random;
-      if (roll() < COLUMN_TRIGGER_RATE) {
-        var index = Math.floor(roll() * size);
-        for (var row = 0; row < size; row++) cols[index][row] = columnWild;
+      // Split the old 4% trigger rate evenly across one-, two-, and three-banner outcomes.
+      if (roll() < COLUMN_TRIGGER_RATE * 3) {
+        var bannerCount = Math.min(size, 1 + Math.floor(roll() * 3));
+        var indexes = [];
+        for (var c = 0; c < size; c++) indexes.push(c);
+        for (var b = 0; b < bannerCount; b++) {
+          var swap = b + Math.floor(roll() * (size - b));
+          var index = indexes[b];
+          indexes[b] = indexes[swap];
+          indexes[swap] = index;
+          for (var row = 0; row < size; row++) cols[indexes[b]][row] = columnWild;
+        }
       }
     }
 
@@ -886,7 +895,7 @@
     var found = featuresIn(columns);
     var need = featureNeeded(columns.length);
     var roll = rnd === undefined ? Math.random : rnd;
-    if (columnIndex(columns) >= 0) return "column";
+    if (columnIndexes(columns).length >= 3) return "column";
     if (found.oracle >= need) {
       return FEATURE_GAMES[Math.floor(roll() * FEATURE_GAMES.length) % FEATURE_GAMES.length];
     }
@@ -897,11 +906,17 @@
   }
 
   function columnIndex(columns) {
+    var indexes = columnIndexes(columns);
+    return indexes.length ? indexes[0] : -1;
+  }
+
+  function columnIndexes(columns) {
+    var indexes = [];
     for (var c = 0; c < columns.length; c++) {
       if (columns[c].length === columns.length &&
-          columns[c].every(function (symbol) { return symbol.feature === "column"; })) return c;
+          columns[c].every(function (symbol) { return symbol.feature === "column"; })) indexes.push(c);
     }
-    return -1;
+    return indexes;
   }
 
   /* A sticky wild board: unlocked cells re-roll on every respin, wilds lock where they land.
@@ -968,6 +983,7 @@
     featureNeeded: featureNeeded,
     featureTrigger: featureTrigger,
     columnIndex: columnIndex,
+    columnIndexes: columnIndexes,
     stickyColumns: stickyColumns,
     stickyLines: stickyLines,
     lineCount: lineCount,

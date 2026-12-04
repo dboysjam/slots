@@ -504,24 +504,28 @@
     state.grid = columns;
     reelEls.forEach(function (reel, i) {
       restStrip(reel, columns[i]);
-      var hasColumnBanner = columns[i].length === columns.length &&
-        columns[i].every(function (symbol) { return symbol.feature === "column"; });
-      reel.classList.toggle("is-column-wild", hasColumnBanner);
-      var banner = reel.querySelector(".column-banner");
-      if (hasColumnBanner && !banner) {
-        banner = document.createElement("div");
-        banner.className = "column-banner";
-        banner.setAttribute("role", "img");
-        banner.setAttribute("aria-label", columns[i][0].name);
-        banner.textContent = columns[i][0].glyph;
-        reel.appendChild(banner);
-      } else if (!hasColumnBanner && banner) {
-        banner.remove();
-      }
+      renderColumnBanner(reel, columns[i]);
     });
     clearWins();
     hidePaylines();
     setLegend([]);
+  }
+
+  function renderColumnBanner(reel, column) {
+    var hasColumnBanner = column.length === size() &&
+      column.every(function (symbol) { return symbol.feature === "column"; });
+    reel.classList.toggle("is-column-wild", hasColumnBanner);
+    var banner = reel.querySelector(".column-banner");
+    if (hasColumnBanner && !banner) {
+      banner = document.createElement("div");
+      banner.className = "column-banner";
+      banner.setAttribute("role", "img");
+      banner.setAttribute("aria-label", column[0].name);
+      banner.textContent = column[0].glyph;
+      reel.appendChild(banner);
+    } else if (!hasColumnBanner && banner) {
+      banner.remove();
+    }
   }
 
   /* ---------- pool ---------- */
@@ -563,10 +567,29 @@
       return wild.feature === "column";
     })[0];
     var columns = M.randomColumns(size(), pool(), undefined, columnWild);
+    var bannerIndexes = M.columnIndexes(columns);
+    var suspense = bannerIndexes.length >= 2;
+    var revealOrder = [];
+    if (suspense) {
+      revealOrder = bannerIndexes.slice(0, 2);
+      for (var orderReel = 0; orderReel < size(); orderReel++) {
+        if (bannerIndexes.indexOf(orderReel) === -1) revealOrder.push(orderReel);
+      }
+      for (var extraBanner = 2; extraBanner < bannerIndexes.length; extraBanner++) {
+        revealOrder.push(bannerIndexes[extraBanner]);
+      }
+    } else {
+      for (var normalReel = 0; normalReel < size(); normalReel++) revealOrder.push(normalReel);
+    }
+    var revealPositions = [];
+    revealOrder.forEach(function (reel, index) { revealPositions[reel] = index; });
     var ms = spinMs();
     var lag = stagger();
+    var suspenseStep = 260;
+    var stopStep = suspense ? suspenseStep : lag;
 
     reelEls.forEach(function (reel, i) {
+      renderColumnBanner(reel, []);
       var strip = buildStrip(columns[i]);
       mountStrip(reel, strip);
       reel.classList.add("is-spinning");
@@ -574,30 +597,41 @@
       strip.style.transform = "translateY(0)";
 
       void strip.offsetHeight;
+      var position = revealPositions[i];
+      var delay = position * stopStep;
       strip.style.transition =
-        "transform " + ms + "ms " + SPIN_EASE + " " + i * lag + "ms";
+        "transform " + ms + "ms " + SPIN_EASE + " " + delay + "ms";
       strip.style.transform = "translateY(" + -stopDistance(reel) + "px)";
 
+      if (suspense && position >= 2) {
+        window.setTimeout(function () {
+          reel.classList.add("is-suspense");
+        }, ms + (position - 1) * suspenseStep);
+      }
       window.setTimeout(function () {
         reel.classList.remove("is-spinning");
+        reel.classList.remove("is-suspense");
         window.Sfx.reelStop(i);
-      }, ms + i * lag);
+        if (suspense && bannerIndexes.indexOf(i) !== -1) {
+          renderColumnBanner(reel, columns[i]);
+        }
+      }, ms + delay);
     });
 
     window.setTimeout(function () {
       state.spinning = false;
       setControls(false);
       settle(columns);
-    }, ms + lag * (size() - 1) + 140);
+    }, ms + stopStep * (size() - 1) + 140);
   }
 
   function settle(columns) {
     state.grid = columns;
     if (state.relayout) { state.relayout = false; layout(); renderRest(columns); }
 
+    var bannerIndexes = M.columnIndexes(columns);
     var kind = M.featureTrigger(columns);
-    if (kind === "column") renderRest(columns);
-    var column = kind === "column" ? M.columnIndex(columns) : -1;
+    if (bannerIndexes.length) renderRest(columns);
     var result = M.evaluate(columns, lines(), state.level, state.bet, undefined, state.theme);
     var won = result.total;
     var litCells = result.cells;
@@ -644,19 +678,22 @@
     advanceQuest();
     checkAchievements();
     renderQuest();
+    if (bannerIndexes.length === 2 && !kind) {
+      setMarquee("TWO BANNERS · ONE MORE FOR STICKY WILDS", "is-feature");
+    }
 
     save();
-    if (kind) runFeature(kind, won > 0, column);
+    if (kind) runFeature(kind, won > 0);
     if (showPendingBossPrompt()) return;
     if (!kind && state.auto) scheduleAuto();
   }
 
-  function runFeature(kind, hadWin, column) {
+  function runFeature(kind, hadWin) {
     var cost = totalBet();
     setMarquee(theme().announce[kind] || "Bonus round!", "is-feature");
 
     var options = { base: cost, level: state.level };
-    if (kind === "column") options.column = column;
+    if (kind === "column") options.initialColumns = M.columnIndexes(state.grid);
     window.MiniGames[kind](options).then(function (res) {
       var amount = res.amount || 0;
       if (amount > 0) {
@@ -1062,7 +1099,7 @@
   /* ---------- paytable ---------- */
 
   function wildEffect(w) {
-    if (w.feature === "column") return "fills an entire reel and opens " + theme().games.column.title;
+    if (w.feature === "column") return "three full-column banners open " + theme().games.column.title;
     if (w.feature === "hunt") return "3 or more on the grid opens " + theme().games.hunt.title;
     if (w.feature === "mine") return "3 or more on the grid opens " + theme().games.mine.title;
     if (w.feature === "sticky") return "3 or more opens " + theme().games.sticky.title +
