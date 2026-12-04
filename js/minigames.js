@@ -1,9 +1,11 @@
 /* Mini games opened by feature wilds. Each returns a promise that resolves with the
-   credits won once the player continues out of the round. */
+   cents won once the player continues out of the round. */
 (function () {
   "use strict";
 
   var M = window.SlotModel;
+  var HUNT_GLYPHS = ["🍒", "🍋", "🍉", "🔔", "⭐", "💎", "7️⃣", "👑", "🪙",
+    "🎁", "🧿", "🗝️", "🧪", "🪄", "🛡️", "💠", "🌙", "🔥"];
 
   function h(tag, cls, text) {
     var node = document.createElement(tag);
@@ -34,6 +36,10 @@
     return String(text).replace(/\{(\w+)\}/g, function (whole, name) {
       return vars[name] === undefined ? whole : String(vars[name]);
     });
+  }
+
+  function money(cents) {
+    return M.formatCurrency(cents);
   }
 
   function open(title, subtitle) {
@@ -78,7 +84,7 @@
     var grid = h("div", "mine__grid");
     body.appendChild(grid);
 
-    var cashBtn = h("button", "btn minigame__cash", "Cash out 0");
+    var cashBtn = h("button", "btn minigame__cash", "Cash out " + money(0));
     cashBtn.type = "button";
     cashBtn.disabled = true;
     opts.extra.appendChild(cashBtn);
@@ -89,9 +95,9 @@
 
     function refresh() {
       var amt = busted ? 0 : current();
-      meterAmount.textContent = String(amt);
+      meterAmount.textContent = money(amt);
       meterLadder.textContent = busted ? "bust" : "x" + ladder[step];
-      cashBtn.textContent = "Cash out " + amt;
+      cashBtn.textContent = "Cash out " + money(amt);
       cashBtn.disabled = busted || step === 0;
     }
 
@@ -141,32 +147,249 @@
   }
 
   function hunt(opts) {
-    var prizes = shuffle(M.HUNT_PRIZES);
-    var picked = false;
-
     var hcopy = cab("hunt");
-    var body = open(hcopy.title, hcopy.sub);
-    var row = h("div", "chests");
-    body.appendChild(row);
+    var choicesLeft = M.HUNT_CHOICES;
+    var body = open(hcopy.title,
+      hcopy.sub + " Pick two tiles per choice. You get " + M.HUNT_CHOICES +
+      " choices; matched pairs don't use one.");
+    var meter = h("div", "hunt__meter");
+    var grid = h("div", "hunt__grid");
+    var pairCount = M.HUNT_TILES / 2;
+    var prizes = M.HUNT_PRIZES.slice().sort(function (a, b) { return b - a; });
+    var pairPrizes = [];
+    var cards = [];
+    var first = null;
+    var matches = 0;
+    var total = 0;
+    var bestLabel = "";
+    var locked = false;
+    var done = false;
+    var highPrize = Math.max.apply(null, M.HUNT_PRIZES);
 
-    prizes.forEach(function (prize, i) {
-      var chest = h("button", "chest", hcopy.glyph);
-      chest.type = "button";
-      chest.setAttribute("aria-label", "Chest " + (i + 1));
-      chest.addEventListener("click", function () {
-        if (picked) return;
-        picked = true;
-        var amount = Math.round(prize * opts.base * M.HUNT_BASE);
-        Array.prototype.forEach.call(row.children, function (node, j) {
-          node.disabled = true;
-          if (j === i) node.classList.add("is-open");
-        });
-        if (amount > 0) { window.Sfx.reveal(); window.Sfx.coin(); } else window.Sfx.bust();
-        opts.end(amount, amount > 0 ? "is-win" : "is-bust",
-          prize > 1 ? hcopy.best : prize > 0 ? hcopy.good : hcopy.empty);
-      });
-      row.appendChild(chest);
+    prizes.forEach(function (prize) {
+      for (var i = 0; i < pairCount / prizes.length; i++) pairPrizes.push(prize);
     });
+    pairPrizes = shuffle(pairPrizes);
+
+    shuffle(HUNT_GLYPHS.slice(0, pairCount)).forEach(function (glyph, index) {
+      var card = { glyph: glyph, pair: index, prize: pairPrizes[index] };
+      cards.push(card, card);
+    });
+    cards = shuffle(cards);
+
+    function refresh() {
+      meter.textContent = "Choices " + (M.HUNT_CHOICES - choicesLeft) + " / " +
+        M.HUNT_CHOICES + " · Matches " + matches;
+    }
+
+    function finishRound() {
+      if (done) return;
+      done = true;
+      Array.prototype.forEach.call(grid.children, function (tile) { tile.disabled = true; });
+      var amount = Math.round(total);
+      var label = amount > 0
+        ? matches + (matches === 1 ? " pair matched · " : " pairs matched · ") + bestLabel
+        : hcopy.empty;
+      opts.end(amount, amount > 0 ? "is-win" : "is-bust", label);
+    }
+
+    body.appendChild(meter);
+    body.appendChild(grid);
+
+    cards.forEach(function (card, index) {
+      var tile = h("button", "hunt__tile", hcopy.glyph);
+      tile.type = "button";
+      tile.setAttribute("aria-label", "Covered tile " + (index + 1));
+      tile.addEventListener("click", function () {
+        if (done || locked || tile.disabled) return;
+        tile.disabled = true;
+        tile.textContent = card.glyph;
+        tile.setAttribute("aria-label", "Tile " + (index + 1) + " showing " + card.glyph);
+        tile.classList.add("is-revealed");
+
+        if (!first) {
+          first = { tile: tile, card: card };
+          return;
+        }
+
+        var prior = first;
+        first = null;
+
+        if (prior.card.pair === card.pair) {
+          matches++;
+          prior.tile.classList.add("is-match");
+          tile.classList.add("is-match");
+          prior.tile.setAttribute("aria-label", "Matched " + card.glyph);
+          tile.setAttribute("aria-label", "Matched " + card.glyph);
+          var amount = Math.round(card.prize * opts.base * M.HUNT_BASE * M.HUNT_MATCH_SCALE);
+          total += amount;
+          if (card.prize >= highPrize) bestLabel = hcopy.best;
+          else if (card.prize > 0 && !bestLabel) bestLabel = hcopy.good;
+          window.Sfx.reveal();
+          if (amount > 0) window.Sfx.coin();
+          refresh();
+          if (matches >= pairCount) finishRound();
+          return;
+        }
+
+        choicesLeft--;
+        refresh();
+        locked = true;
+        prior.tile.classList.add("is-mismatch");
+        tile.classList.add("is-mismatch");
+        window.Sfx.click();
+        window.setTimeout(function () {
+          [prior.tile, tile].forEach(function (node, choice) {
+            node.disabled = false;
+            node.textContent = hcopy.glyph;
+            node.setAttribute("aria-label", "Covered tile " + (Number(node.dataset.tile) + 1));
+            node.classList.remove("is-revealed", "is-mismatch");
+          });
+          locked = false;
+          refresh();
+          if (choicesLeft <= 0) finishRound();
+        }, 650);
+      });
+      tile.dataset.tile = String(index);
+      grid.appendChild(tile);
+    });
+
+    refresh();
+  }
+
+  function runeRecall(opts) {
+    var glyphs = shuffle(["🔮", "💎", "🗝️"]).reduce(function (cards, glyph) {
+      return cards.concat([{ glyph: glyph }, { glyph: glyph }]);
+    }, []);
+    var body = open("RUNE RECALL", "Find all three matching pairs. Fewer turns earn a bigger relic haul.");
+    var meter = h("div", "questgame__meter", "Pairs 0 / 3 · Turns 0");
+    var grid = h("div", "memory__grid");
+    body.appendChild(meter);
+    body.appendChild(grid);
+
+    var first = null;
+    var locked = false;
+    var pairs = 0;
+    var turns = 0;
+    var matched = 0;
+    var cards = shuffle(glyphs);
+
+    function refresh() {
+      meter.textContent = "Pairs " + pairs + " / 3 · Turns " + turns;
+    }
+
+    cards.forEach(function (card, index) {
+      var tile = h("button", "memory__tile", "✦");
+      tile.type = "button";
+      tile.setAttribute("aria-label", "Hidden rune " + (index + 1));
+      tile.dataset.card = String(index);
+      tile.addEventListener("click", function () {
+        if (locked || tile.disabled || tile === first) return;
+        tile.textContent = card.glyph;
+        tile.setAttribute("aria-label", card.glyph);
+        tile.disabled = true;
+
+        if (!first) {
+          first = tile;
+          return;
+        }
+
+        turns++;
+        var firstIndex = Number(first.dataset.card);
+        if (cards[firstIndex].glyph === card.glyph) {
+          first.classList.add("is-match");
+          tile.classList.add("is-match");
+          matched += 2;
+          pairs++;
+          first = null;
+          refresh();
+          window.Sfx.reveal();
+          if (matched === cards.length) {
+            var multiplier = turns <= 5 ? 4 : turns <= 7 ? 2 : 1;
+            opts.end(Math.round(opts.base * multiplier), "is-win",
+              multiplier + "× relic haul · " + turns + " turns");
+          }
+          return;
+        }
+
+        locked = true;
+        var prior = first;
+        first = null;
+        refresh();
+        window.setTimeout(function () {
+          [prior, tile].forEach(function (node) {
+            node.disabled = false;
+            node.textContent = "✦";
+            node.setAttribute("aria-label", "Hidden rune " + (Number(node.dataset.card) + 1));
+          });
+          locked = false;
+        }, 650);
+      });
+      grid.appendChild(tile);
+    });
+  }
+
+  function emberRun(opts) {
+    var stage = 0;
+    var hazard = Math.floor(Math.random() * 3);
+    var body = open("EMBER RUN", "Choose a safe trail through the ash. The reward rises each step, but one wrong turn ends the run.");
+    var meter = h("div", "questgame__meter", "Trail 1 / 3 · Reward " + money(Math.round(opts.base * 1.5)));
+    var grid = h("div", "dash__grid");
+    body.appendChild(meter);
+    body.appendChild(grid);
+
+    var cash = h("button", "btn minigame__cash", "Cash out " + money(0));
+    cash.type = "button";
+    cash.disabled = true;
+    opts.extra.insertBefore(cash, opts.extra.firstChild);
+
+    function amount() {
+      return Math.round(opts.base * (1 + stage * 0.5));
+    }
+
+    function paint() {
+      grid.innerHTML = "";
+      for (var lane = 0; lane < 3; lane++) {
+        (function (choice) {
+          var tile = h("button", "dash__tile", "➜");
+          tile.type = "button";
+          tile.setAttribute("aria-label", "Trail " + (choice + 1));
+          tile.addEventListener("click", function () {
+            if (choice === hazard) {
+              tile.textContent = "🔥";
+              tile.classList.add("is-hazard");
+              Array.prototype.forEach.call(grid.children, function (node) { node.disabled = true; });
+              window.Sfx.bust();
+              opts.end(0, "is-bust", "The ash claimed this run");
+              return;
+            }
+
+            tile.textContent = "✨";
+            tile.classList.add("is-safe");
+            Array.prototype.forEach.call(grid.children, function (node) { node.disabled = true; });
+            stage++;
+            window.Sfx.reveal();
+            if (stage === 3) {
+              opts.end(amount(), "is-win", "Trail conquered · 2.5×");
+              return;
+            }
+            meter.textContent = "Trail " + (stage + 1) + " / 3 · Reward " + money(Math.round(opts.base * (1 + (stage + 1) * 0.5)));
+            cash.textContent = "Cash out " + money(amount());
+            cash.disabled = false;
+            hazard = Math.floor(Math.random() * 3);
+            window.setTimeout(paint, 450);
+          });
+          grid.appendChild(tile);
+        })(lane);
+      }
+    }
+
+    cash.addEventListener("click", function () {
+      if (stage < 1) return;
+      opts.end(amount(), "is-win", "Escaped with the trail reward");
+    });
+
+    paint();
   }
 
   /* play wires the overlay chrome once, then hands the builder an api with end()/extra. */
@@ -208,13 +431,14 @@
       var api = {
         base: opts.base,
         level: opts.level,
+        initialColumn: opts.initialColumn,
         extra: foot,
         end: function (value, cls, label) {
           if (settled) return;
           settled = true;
           amount = value;
           var row = h("div", "minigame__result " + cls);
-          row.appendChild(h("span", "minigame__amount", (value > 0 ? "+" : "") + value));
+          row.appendChild(h("span", "minigame__amount", (value > 0 ? "+" : "") + money(value)));
           row.appendChild(h("span", "minigame__label", label));
           foot.parentNode.insertBefore(row, foot);
           cont.disabled = false;
@@ -246,6 +470,8 @@
     var spins = M.STICKY_SPINS;
     var theme = window.NeonReels && window.NeonReels.state.theme;
     var baseWild = M.theme(theme).baseWild;
+    var columnMode = opts.initialColumn >= 0 && opts.initialColumn < reels;
+    var scopy = columnMode ? cab("column") : cab("sticky");
     var pool = M.buildPool(opts.level, theme);
     var lines = M.stickyLines(reels, rows);
     var scale = M.payScale(opts.level, reels, theme);
@@ -253,7 +479,10 @@
     var locked = [];
     var i, r;
 
-    for (i = 0; i < reels; i++) locked.push([false, false, false]);
+    for (i = 0; i < reels; i++) {
+      var isInitialColumn = columnMode && i === opts.initialColumn;
+      locked.push([isInitialColumn, isInitialColumn, isInitialColumn]);
+    }
 
     var spinsLeft = spins;
     var used = 0;
@@ -261,11 +490,10 @@
     var spinning = false;
     var done = false;
 
-    var scopy = cab("sticky");
     var body = open(scopy.title, fill(scopy.sub, { spins: spins }));
 
     var meter = h("div", "sticky__meter");
-    var meterWin = h("span", "sticky__amount", "0");
+    var meterWin = h("span", "sticky__amount", money(0));
     var meterState = h("span", "sticky__left", spins + " respins left");
     meter.appendChild(meterWin);
     meter.appendChild(meterState);
@@ -277,7 +505,7 @@
 
     var spinBtn = h("button", "btn minigame__spin", "Spin");
     spinBtn.type = "button";
-    var collectBtn = h("button", "btn minigame__done", "Collect 0");
+    var collectBtn = h("button", "btn minigame__done", "Collect " + money(0));
     collectBtn.type = "button";
     collectBtn.disabled = true;
     opts.extra.appendChild(spinBtn);
@@ -285,26 +513,34 @@
 
     var reelEls = [];
     var cellEls = [];
+    var glyphEls = [];
+    var reelStartTimers = [];
+    var reelSpinTimers = [];
 
     for (i = 0; i < reels; i++) {
       var reel = h("div", "sticky__reel");
       var column = [];
+      var glyphColumn = [];
       for (r = 0; r < rows; r++) {
         var cell = h("div", "sticky__cell", "");
+        var glyph = h("span", "sticky__glyph", "");
         cell.setAttribute("aria-label", "Reel " + (i + 1) + " row " + (r + 1));
+        cell.appendChild(glyph);
         reel.appendChild(cell);
         column.push(cell);
+        glyphColumn.push(glyph);
       }
       grid.appendChild(reel);
       reelEls.push(reel);
       cellEls.push(column);
+      glyphEls.push(glyphColumn);
     }
 
     function paint(cols) {
       for (var reel = 0; reel < reels; reel++) {
         for (var row = 0; row < rows; row++) {
           var cell = cellEls[reel][row];
-          cell.textContent = cols[reel][row].glyph;
+          glyphEls[reel][row].textContent = cols[reel][row].glyph;
           cell.classList.toggle("is-sticky", !!locked[reel][row]);
         }
       }
@@ -331,7 +567,7 @@
     function refresh() {
       var amount = Math.round(roundWin);
       var wilds = lockedCount();
-      meterWin.textContent = String(amount);
+      meterWin.textContent = money(amount);
       meterState.textContent = refilled
         ? spins + " respins back · " + wilds + " wild" + (wilds === 1 ? "" : "s") + " locked"
         : spinsLeft + " respin" + (spinsLeft === 1 ? "" : "s") +
@@ -339,7 +575,7 @@
       refilled = false;
       spinBtn.textContent = spinsLeft > 0 ? "Respin (" + spinsLeft + ")" : "No respins left";
       spinBtn.disabled = spinning || done || spinsLeft <= 0;
-      collectBtn.textContent = "Collect " + amount;
+      collectBtn.textContent = "Collect " + money(amount);
       collectBtn.disabled = done || spinning || roundWin <= 0;
     }
 
@@ -377,16 +613,43 @@
         amount > 0 ? used + " spins · " + wilds + " wilds locked" : scopy.empty);
     }
 
+    function startReelSpin(reelIndex) {
+      var frame = reelIndex * rows;
+      reelEls[reelIndex].classList.add("is-spinning");
+      reelSpinTimers[reelIndex] = window.setInterval(function () {
+        for (var row = rows - 1; row >= 0; row--) {
+          if (!locked[reelIndex][row]) {
+            var sourceRow = row - 1;
+            glyphEls[reelIndex][row].textContent =
+              sourceRow >= 0 && !locked[reelIndex][sourceRow]
+                ? glyphEls[reelIndex][sourceRow].textContent
+                : pool[frame++ % pool.length].glyph;
+          }
+        }
+      }, 70);
+    }
+
+    function stopReelSpins() {
+      for (var reel = 0; reel < reels; reel++) {
+        window.clearTimeout(reelStartTimers[reel]);
+        window.clearInterval(reelSpinTimers[reel]);
+        reelEls[reel].classList.remove("is-spinning");
+      }
+    }
+
     spinBtn.addEventListener("click", function () {
       if (spinning || done || spinsLeft <= 0) return;
       spinning = true;
       refresh();
       reelEls.forEach(function (reel, index) {
-        window.setTimeout(function () { reel.classList.add("is-spinning"); }, index * 70);
+        reelStartTimers[index] = window.setTimeout(function () {
+          if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          startReelSpin(index);
+        }, index * 70);
       });
 
       window.setTimeout(function () {
-        reelEls.forEach(function (reel) { reel.classList.remove("is-spinning"); });
+        stopReelSpins();
         Array.prototype.forEach.call(grid.querySelectorAll(".sticky__cell"), function (cell) {
           cell.classList.remove("is-lit");
         });
@@ -408,7 +671,16 @@
   window.MiniGames = {
     hunt: function (opts) { return play(hunt, opts); },
     mine: function (opts) { return play(mine, opts); },
+    memory: function (opts) { return play(runeRecall, opts); },
+    dash: function (opts) { return play(emberRun, opts); },
     sticky: function (opts) { return play(sticky, opts); },
+    column: function (opts) {
+      return play(sticky, {
+        base: opts.base,
+        level: opts.level,
+        initialColumn: opts.column % M.STICKY_REELS
+      });
+    },
     close: close,
     isOpen: function () { return !!overlay && !overlay.hidden; }
   };

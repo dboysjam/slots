@@ -18,6 +18,116 @@ const ok = (label, cond, extra) => {
   const setStore = (data) => page.evaluate(d => {
     localStorage.setItem('neonreels.v4', JSON.stringify(d));
   }, data);
+  const bossIdsByTheme = {
+    neon: ['ember-wyrm', 'thorn-queen', 'stone-colossus', 'storm-herald', 'void-keeper', 'crown-dragon'],
+    brickquest: ['brickquest-pixel-ogre', 'brickquest-iron-golem', 'brickquest-glitch-king',
+      'brickquest-dungeon-mimic', 'brickquest-lava-hydra', 'brickquest-8bit-overlord'],
+    realmquest: ['realmquest-ashen-lich', 'realmquest-briar-witch', 'realmquest-moonfang',
+      'realmquest-crystal-titan', 'realmquest-dread-knight', 'realmquest-world-serpent'],
+    turbodash: ['turbodash-track-phantom', 'turbodash-turbo-tyrant', 'turbodash-voltage-viper',
+      'turbodash-gear-crusher', 'turbodash-nitro-dragon', 'turbodash-grand-prix-reaper'],
+    deepcurrent: ['deepcurrent-reef-warden', 'deepcurrent-coral-queen', 'deepcurrent-abyss-shark',
+      'deepcurrent-trench-kraken', 'deepcurrent-tidal-emperor', 'deepcurrent-leviathan'],
+    candycascade: ['candycascade-gumdrop-golem', 'candycascade-sour-serpent', 'candycascade-taffy-titan',
+      'candycascade-licorice-witch', 'candycascade-fudge-behemoth', 'candycascade-sugar-dragon'],
+    wildwood: ['wildwood-vine-stalker', 'wildwood-thornback-boar', 'wildwood-canopy-sentinel',
+      'wildwood-spore-matriarch', 'wildwood-elder-treant', 'wildwood-jungle-queen'],
+    corsaircove: ['corsaircove-barnacle-buccaneer', 'corsaircove-ghost-captain', 'corsaircove-kraken-corsair',
+      'corsaircove-cannonback-brute', 'corsaircove-blacktide-queen', 'corsaircove-dread-admiral'],
+    sunscarab: ['sunscarab-dune-sphinx', 'sunscarab-scarab-king', 'sunscarab-sand-wraith',
+      'sunscarab-obelisk-guardian', 'sunscarab-sun-pharaoh', 'sunscarab-tomb-devourer'],
+    moonlitmidway: ['moonlitmidway-jinx-jester', 'moonlitmidway-phantom-ringmaster',
+      'moonlitmidway-carousel-wraith', 'moonlitmidway-mirror-beast', 'moonlitmidway-ticket-eater',
+      'moonlitmidway-midnight-master'],
+    clockworkcoast: ['clockworkcoast-brass-basilisk', 'clockworkcoast-soot-golem',
+      'clockworkcoast-boiler-baron', 'clockworkcoast-gear-griffin', 'clockworkcoast-iron-automaton',
+      'clockworkcoast-clockwork-dragon'],
+    frostfall: ['frostfall-frost-wolf', 'frostfall-glacier-troll', 'frostfall-snow-witch',
+      'frostfall-ice-colossus', 'frostfall-blizzard-king', 'frostfall-polar-wyrm'],
+    skybound: ['skybound-cloud-raider', 'skybound-thunder-roc', 'skybound-sky-serpent',
+      'skybound-storm-corsair', 'skybound-airship-leviathan', 'skybound-gale-emperor'],
+    starvoyage: ['starvoyage-lunar-sentinel', 'starvoyage-comet-kraken', 'starvoyage-nebula-queen',
+      'starvoyage-void-oracle', 'starvoyage-supernova-titan', 'starvoyage-cosmic-dragon']
+  };
+  const progressionStore = (level, theme = 'neon') => {
+    const defeatedBosses = bossIdsByTheme[theme].filter((_, index) => (index + 1) * 5 < level);
+    return {
+      balance: 100000,
+      bet: 1,
+      level,
+      xp: 0,
+      lineCount: M_LINE(level),
+      theme,
+      cabinetProgress: {
+        [theme]: { level, xp: 0, defeatedBosses, activeBoss: null }
+      }
+    };
+  };
+  const readBalance = () => page.locator('#balance').innerText()
+    .then(text => Math.round(Number(text.replace(/[$,]/g, '')) * 100));
+  const parseMoney = text => Math.round(Number(text.replace(/[^0-9.-]/g, '')) * 100);
+  const finishHunt = () => page.evaluate(async () => {
+    const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const tiles = [...document.querySelectorAll('.hunt__tile')];
+    const meter = document.querySelector('.hunt__meter');
+    const initialChoices = meter && meter.textContent.startsWith('Choices 0 / 10');
+    if (!tiles.length || !meter) return { completed: false, initialChoices: false };
+    const usedChoices = () => Number(meter.textContent.match(/^Choices (\d+)/)[1]);
+    const tried = new Set();
+    let firstMatchChoiceUsage = null;
+    let firstMismatchChoices = null;
+    let pairsTried = 0;
+
+    while (!document.querySelector('.minigame__result') && pairsTried < 100) {
+      const available = tiles.filter(tile => !tile.disabled);
+      let pair = null;
+      for (let left = 0; left < available.length && !pair; left++) {
+        for (let right = left + 1; right < available.length; right++) {
+          const ids = [Number(available[left].dataset.tile), Number(available[right].dataset.tile)]
+            .sort((a, b) => a - b);
+          const key = ids.join(':');
+          if (!tried.has(key)) {
+            tried.add(key);
+            pair = [available[left], available[right]];
+            break;
+          }
+        }
+      }
+      if (!pair) break;
+
+      const before = usedChoices();
+      pair[0].click();
+      pair[1].click();
+      pairsTried++;
+      if (pair[0].classList.contains('is-match')) {
+        if (firstMatchChoiceUsage === null) {
+          firstMatchChoiceUsage = { before, after: usedChoices() };
+        }
+      } else {
+        if (firstMismatchChoices === null) firstMismatchChoices = usedChoices();
+        await wait(700);
+      }
+    }
+
+    const result = document.querySelector('.minigame__result');
+    const completed = Boolean(result);
+    const data = {
+      initialChoices,
+      firstMatchChoiceUsage,
+      firstMismatchChoices,
+      finalChoices: meter.textContent,
+      matches: document.querySelectorAll('.hunt__tile.is-match').length / 2,
+      shown: result ? result.querySelector('.minigame__amount').textContent : null,
+      label: result ? result.querySelector('.minigame__label').textContent : null,
+      completed
+    };
+    if (completed) {
+      document.querySelector('.minigame__done').click();
+      await wait(120);
+    }
+    data.closed = !window.MiniGames.isOpen();
+    return data;
+  });
 
   await page.goto(url);
   await page.evaluate(() => localStorage.clear());
@@ -26,7 +136,7 @@ const ok = (label, cond, extra) => {
 
   // ---- level 1 board ----
   ok('level shows 1', (await page.locator('#level').innerText()) === '1');
-  ok('grid label 3 x 3', (await page.locator('#grid-size').innerText()) === '3 × 3 grid');
+  ok('grid label 3 x 3', (await page.locator('#grid-size').textContent()) === '3 × 3 grid');
   ok('3 reels rendered', await page.locator('.reel').count() === 3);
   ok('strip has pad + rows symbols', await page.locator('.reel').first().locator('.symbol').count() === 19);
   ok('3 visible symbols per reel', await page.evaluate(() => {
@@ -40,41 +150,359 @@ const ok = (label, cond, extra) => {
   }));
   ok('8 paylines (3 rows + 3 cols + 2 diagonals)', await page.locator('#linegrid .linechip').count() === 8);
   ok('all 8 lines active', await page.locator('#linegrid .linechip.is-on').count() === 8);
-  ok('bet total is 8', (await page.locator('#bet-total').innerText()) === '8 total');
-  ok('7 wild tiers listed', await page.locator('#features .feature').count() === 7);
+  ok('minimum bet is one cent', (await page.locator('#bet').innerText()) === '$0.01');
+  ok('bet total is eight cents', (await page.locator('#bet-total').innerText()) === '$0.08 total');
+  ok('8 wild tiers listed', await page.locator('#features .feature').count() === 8);
   ok('only level 1 wild unlocked', await page.locator('#features .feature.is-on').count() === 1);
+  ok('balance is formatted as dollars',
+     (await page.locator('#balance').innerText()) === '$10.00');
+  for (let click = 0; click < 9; click++) await page.click('#balance-amount');
+  ok('balance clicks do not award credit before the tenth click', await readBalance() === 1000);
+  await page.keyboard.type('debugfund');
+  ok('typing the former secret phrase does not award credit', await readBalance() === 1000);
+  await page.click('#balance-amount');
+  ok('ten balance clicks award $100', await readBalance() === 11000);
+  for (let click = 0; click < 10; click++) await page.click('#balance-amount');
+  ok('another ten balance clicks award another $100', await readBalance() === 21000);
+  await page.reload();
+  await page.waitForTimeout(100);
+  ok('test credit persists across reload', await readBalance() === 21000);
+  await page.click('#reset');
+  ok('test credit can be reset to the normal bankroll', await readBalance() === 1000);
+  ok('Neon first boss uses supplied artwork',
+     await page.locator('#boss-image').evaluate(img => !img.hidden && img.complete && img.naturalWidth === 675) &&
+     (await page.locator('#boss-image').getAttribute('src')).endsWith('ember-wyrm.jpeg'));
+  await setStore({ balance: 1000, bet: 1, level: 1, xp: 0, lineCount: 8 });
+  await page.reload();
+  await page.waitForTimeout(100);
+  ok('saved 1000-unit balance and 1-unit bet load as dollars and cents',
+     await page.locator('#balance').innerText() === '$10.00' &&
+     await page.locator('#bet').innerText() === '$0.01');
+  await page.setViewportSize({ width: 620, height: 650 });
+  await page.locator('#spin').scrollIntoViewIfNeeded();
+  ok('balance and level stay visible when scrolled to spin', await page.evaluate(() => {
+    const header = document.querySelector('.machine__head').getBoundingClientRect();
+    const balance = document.getElementById('balance').getBoundingClientRect();
+    const level = document.getElementById('level').getBoundingClientRect();
+    const controlsStatus = document.querySelector('.controls__status').getBoundingClientRect();
+    const controlsBalance = document.getElementById('controls-balance-amount').parentElement.innerText;
+    const controlsLevel = document.getElementById('controls-level').innerText;
+    const spin = document.getElementById('spin').getBoundingClientRect();
+    return header.top >= 0 && header.top <= 2 &&
+      balance.top >= 0 && balance.bottom <= innerHeight &&
+      level.top >= 0 && level.bottom <= innerHeight &&
+      controlsStatus.bottom <= spin.top && controlsStatus.top >= 0 &&
+      controlsBalance === '$10.00' && controlsLevel === '1' &&
+      spin.top >= 0 && spin.bottom <= innerHeight;
+  }));
+  await page.setViewportSize({ width: 620, height: 1100 });
+  await page.evaluate(() => scrollTo(0, 0));
+  ok('journey starts with first quest', (await page.locator('#questbook-title').textContent()) === 'Learn the Reels');
+  ok('side quest is locked before level 3', await page.locator('#memory-game').isDisabled());
+
+  // ---- quest side game and boss encounter ----
+  await page.evaluate(() => NeonReels.grantXp(150));
+  ok('Rune Recall unlocks at level 3', await page.locator('#memory-game').isEnabled());
+  ok('spin HUD level updates on level-up',
+     await page.locator('#controls-level').innerText() === await page.locator('#level').innerText());
+  await page.click('#game-menu > summary');
+  const memoryStart = await readBalance();
+  await page.evaluate(() => {
+    const real = Math.random;
+    Math.random = () => 0.999;
+    document.getElementById('memory-game').click();
+    Math.random = real;
+  });
+  ok('Rune Recall opens', await page.locator('.memory__tile').count() === 6);
+  ok('mini-game keeps balance and level visible',
+     await page.locator('#overlay-balance').isVisible() &&
+     await page.locator('#overlay-balance').innerText() === '$9.92' &&
+     await page.locator('#overlay-level').innerText() === '3');
+  for (const index of [0, 1, 2, 3, 4, 5]) await page.locator('.memory__tile').nth(index).click();
+  await page.waitForSelector('.minigame__result');
+  const memoryReward = parseMoney(await page.locator('.minigame__amount').innerText());
+  await page.click('.minigame__done');
+  await page.waitForFunction(() => !MiniGames.isOpen());
+  ok('Rune Recall resolves a reward', memoryReward > 0, memoryReward);
+  ok('side quest charges one total bet and credits reward',
+     await readBalance() === memoryStart - 8 + memoryReward);
+  ok('side quest achievement unlocks',
+     await page.locator('#achievement-count').innerText().then(v => v.startsWith('1 /')));
+  await page.click('#game-menu > summary');
+
+  await setStore(progressionStore(8));
+  await page.reload();
+  await page.waitForTimeout(200);
+  await page.click('#game-menu > summary');
+  const dashStart = await readBalance();
+  await page.evaluate(() => {
+    const real = Math.random;
+    Math.random = () => 0.999;
+    document.getElementById('dash-game').click();
+    Math.random = real;
+  });
+  await page.locator('.dash__tile').nth(0).click();
+  await page.waitForTimeout(500);
+  ok('Ember Run offers a cash-out after a safe trail', await page.locator('.minigame__cash').isEnabled());
+  await page.click('.minigame__cash');
+  await page.waitForSelector('.minigame__result');
+  const dashReward = parseMoney(await page.locator('.minigame__amount').innerText());
+  await page.click('.minigame__done');
+  await page.waitForFunction(() => !MiniGames.isOpen());
+  ok('Ember Run safely pays out', dashReward > 0 &&
+     await readBalance() === dashStart - 10 + dashReward, dashReward);
+  await page.click('#game-menu > summary');
+
+  await setStore({ balance: 100000, bet: 1, level: 4, xp: 149, lineCount: 8 });
+  await page.reload();
+  await page.waitForTimeout(250);
+  ok('boss gate stays locked just below level 5', await page.locator('#boss-action').isDisabled());
+  await page.click('#spin');
+  await page.waitForFunction(() => !NeonReels.state.spinning, null, { timeout: 10000 });
+  ok('boss unlocks immediately on reaching level 5',
+     Number(await page.locator('#level').innerText()) >= 5 && await page.locator('#boss-action').isEnabled());
+  ok('level-up asks whether to fight the boss',
+     await page.locator('#boss-prompt').isVisible() &&
+     await page.locator('#boss-prompt-title').innerText() === 'The Ember Wyrm');
+  ok('boss gate unlocks at level 5', await page.locator('#boss-action').isEnabled());
+  await page.evaluate(() => NeonReels.grantXp(500));
+  ok('leveling pauses at an undefeated boss gate',
+     await page.locator('#level').innerText() === '5' &&
+     await page.locator('#xp-text').textContent() === '0 / 180 XP');
+  await page.click('#boss-prompt-later');
+  ok('later closes the boss prompt without starting a fight',
+     !(await page.locator('#boss-prompt').isVisible()) &&
+     await page.locator('#boss-status').textContent() === 'BOSS GATE · LV 5');
+  await page.click('#game-menu > summary');
+  await page.click('#boss-action');
+  await page.click('#game-menu > summary');
+  ok('boss encounter starts', (await page.locator('#boss-status').textContent()) === 'BOSS ENCOUNTER');
+  ok('boss artwork appears behind translucent reels', await page.locator('#boss-backdrop').isVisible() &&
+     await page.locator('.cabinet').evaluate(el => el.classList.contains('is-boss-fight')) &&
+     await page.locator('#boss-backdrop-glyph').textContent() === await page.locator('#boss-glyph').textContent());
+  ok('Ember Wyrm artwork fills the boss fight backdrop',
+     await page.locator('#boss-backdrop-image').isVisible() &&
+     (await page.locator('#boss-backdrop-image').getAttribute('src')).endsWith('ember-wyrm.jpeg') &&
+     await page.locator('#boss-backdrop-image').evaluate(img => img.complete && img.naturalWidth === 675));
+  ok('boss HP bar is visible below the reels and above the controls',
+     await page.locator('#bossbar').isVisible() &&
+     await page.locator('#bossbar').evaluate(el => {
+       const bar = el.getBoundingClientRect();
+       const reels = document.getElementById('grid').getBoundingClientRect();
+       const controls = document.querySelector('.controls').getBoundingClientRect();
+       return el.parentElement === document.querySelector('.controls') &&
+         bar.top > reels.top + reels.height * 0.65 &&
+         bar.bottom <= controls.top &&
+         controls.top - bar.bottom <= 12;
+     }));
+  await page.evaluate(() => {
+    const real = Math.random;
+    Math.random = () => 0;
+    document.getElementById('spin').click();
+    Math.random = real;
+  });
+  await page.waitForFunction(() => !NeonReels.state.spinning, null, { timeout: 10000 });
+  ok('winning spin damages boss', (await page.locator('#boss-hp').innerText()) === '65 / 100 HP');
+  ok('Ember Wyrm shows stage 3 art at 65 HP',
+     (await page.locator('#boss-image').getAttribute('src')).endsWith('ember-wyrm-damaged3.webp') &&
+     await page.locator('#boss-image').evaluate(img => img.complete && img.naturalWidth === 675));
+  ok('boss portrait shows damage as HP falls',
+     await page.locator('#boss-mark').getAttribute('data-damage') === '2' &&
+     await page.locator('.boss-card__wounds i').evaluateAll(nodes =>
+       nodes.filter(node => getComputedStyle(node).display !== 'none').length === 2));
+  await page.reload();
+  await page.waitForTimeout(200);
+  ok('boss encounter persists across reload',
+     await page.evaluate(() => NeonReels.state.cabinetProgress.neon.activeBoss.hp) === 65);
+  for (let hit = 0; hit < 2; hit++) {
+    await page.evaluate(() => {
+      const real = Math.random;
+      Math.random = () => 0;
+      document.getElementById('spin').click();
+      Math.random = real;
+    });
+    await page.waitForFunction(() => !NeonReels.state.spinning, null, { timeout: 10000 });
+    if (hit === 0) {
+      ok('Ember Wyrm shows stage 5 art at 30 HP',
+         (await page.locator('#boss-image').getAttribute('src')).endsWith('ember-wyrm-damaged5.webp') &&
+         await page.locator('#boss-image').evaluate(img => img.complete && img.naturalWidth === 675));
+    }
+  }
+  ok('boss defeat resumes leveling', await page.evaluate(() =>
+    NeonReels.state.cabinetProgress.neon.defeatedBosses.includes('ember-wyrm') &&
+    (NeonReels.state.level > 5 || NeonReels.state.xp > 0)) &&
+     !(await page.locator('.cabinet').evaluate(el => el.classList.contains('is-boss-fight'))));
+
+  const emberDamageStages = {
+    balance: 100000,
+    bet: 1,
+    level: 5,
+    xp: 0,
+    lineCount: 8,
+    cabinetProgress: {
+      neon: { level: 5, xp: 0, defeatedBosses: [], activeBoss: null }
+    }
+  };
+  for (const [hp, stage] of [[92, 1], [78, 2], [64, 3], [50, 4], [36, 5], [22, 6], [8, 7]]) {
+    await setStore({
+      ...emberDamageStages,
+      cabinetProgress: {
+        neon: {
+          ...emberDamageStages.cabinetProgress.neon,
+          activeBoss: { id: 'ember-wyrm', hp }
+        }
+      }
+    });
+    await page.reload();
+    await page.waitForTimeout(200);
+    ok(`Ember Wyrm damage stage ${stage} loads`,
+       (await page.locator('#boss-image').getAttribute('src')).endsWith(`ember-wyrm-damaged${stage}.webp`) &&
+       await page.locator('#boss-image').evaluate(img => img.complete && img.naturalWidth === 675));
+  }
+
+  const thornQueenSave = {
+    balance: 100000,
+    bet: 1,
+    level: 10,
+    xp: 0,
+    lineCount: 8,
+    cabinetProgress: {
+      neon: { level: 10, xp: 0, defeatedBosses: ['ember-wyrm'], activeBoss: null }
+    }
+  };
+  await setStore(thornQueenSave);
+  await page.reload();
+  await page.waitForTimeout(200);
+  ok('Thorn Queen uses its supplied base art',
+     await page.locator('#boss-name').textContent() === 'The Thorn Queen' &&
+     (await page.locator('#boss-image').getAttribute('src')).endsWith('thorn-queen.jpeg') &&
+     await page.locator('#boss-image').evaluate(img => img.complete && img.naturalWidth === 414));
+
+  await setStore({
+    ...thornQueenSave,
+    cabinetProgress: {
+      neon: { level: 10, xp: 0, defeatedBosses: ['ember-wyrm'], activeBoss: { id: 'thorn-queen', hp: 65 } }
+    }
+  });
+  await page.reload();
+  await page.waitForTimeout(200);
+  ok('Thorn Queen first damage stage loads',
+     (await page.locator('#boss-image').getAttribute('src')).endsWith('thorn-queen-damaged1.webp') &&
+     await page.locator('#boss-image').evaluate(img => img.complete && img.naturalWidth === 414));
+
+  await setStore({
+    ...thornQueenSave,
+    cabinetProgress: {
+      neon: { level: 10, xp: 0, defeatedBosses: ['ember-wyrm'], activeBoss: { id: 'thorn-queen', hp: 30 } }
+    }
+  });
+  await page.reload();
+  await page.waitForTimeout(200);
+  ok('Thorn Queen second damage stage loads',
+     (await page.locator('#boss-image').getAttribute('src')).endsWith('thorn-queen-damaged2.webp') &&
+     await page.locator('#boss-image').evaluate(img => img.complete && img.naturalWidth === 414));
+
+  const remainingNeonBosses = [
+    { id: 'stone-colossus', name: 'The Stone Colossus', level: 15, width: 316,
+      defeatedBosses: ['ember-wyrm', 'thorn-queen'] },
+    { id: 'storm-herald', name: 'The Storm Herald', level: 20, width: 578,
+      defeatedBosses: ['ember-wyrm', 'thorn-queen', 'stone-colossus'] },
+    { id: 'void-keeper', name: 'The Void Keeper', level: 25, width: 370,
+      defeatedBosses: ['ember-wyrm', 'thorn-queen', 'stone-colossus', 'storm-herald'] },
+    { id: 'crown-dragon', name: 'The Crown Dragon', level: 30, width: 335,
+      defeatedBosses: ['ember-wyrm', 'thorn-queen', 'stone-colossus', 'storm-herald', 'void-keeper'] }
+  ];
+  for (const boss of remainingNeonBosses) {
+    const bossSave = {
+      balance: 100000,
+      bet: 1,
+      level: boss.level,
+      xp: 0,
+      lineCount: 8,
+      cabinetProgress: {
+        neon: { level: boss.level, xp: 0, defeatedBosses: boss.defeatedBosses, activeBoss: null }
+      }
+    };
+    await setStore(bossSave);
+    await page.reload();
+    await page.waitForTimeout(200);
+    ok(`${boss.name} uses its supplied base art`,
+       await page.locator('#boss-name').textContent() === boss.name &&
+       (await page.locator('#boss-image').getAttribute('src')).endsWith(`${boss.id}.jpeg`) &&
+       await page.locator('#boss-image').evaluate((img, width) => img.complete && img.naturalWidth === width, boss.width));
+
+    for (const [hp, stage] of [[65, 1], [30, 2]]) {
+      await setStore({
+        ...bossSave,
+        cabinetProgress: {
+          neon: {
+            level: boss.level,
+            xp: 0,
+            defeatedBosses: boss.defeatedBosses,
+            activeBoss: { id: boss.id, hp }
+          }
+        }
+      });
+      await page.reload();
+      await page.waitForTimeout(200);
+      ok(`${boss.name} damage stage ${stage} loads`,
+         (await page.locator('#boss-image').getAttribute('src')).endsWith(`${boss.id}-damaged${stage}.webp`) &&
+         await page.locator('#boss-image').evaluate((img, width) => img.complete && img.naturalWidth === width, boss.width));
+    }
+  }
+
+  await setStore({ balance: 100000, bet: 1, level: 19, xp: 20, lineCount: 8 });
+  await page.reload();
+  await page.waitForTimeout(200);
+  ok('legacy save is capped at its next undefeated boss',
+     await page.locator('#level').innerText() === '5' &&
+     await page.locator('#xp-text').textContent() === '0 / 180 XP');
+
+  await setStore({ balance: 1000, bet: 1, level: 1, xp: 0, lineCount: 8 });
+  await page.reload();
+  await page.waitForTimeout(200);
 
   // ---- line selection ----
   await page.click('[data-lines="1"]');
-  ok('1 line total', (await page.locator('#bet-total').innerText()) === '1 total');
+  ok('1 line total', (await page.locator('#bet-total').innerText()) === '$0.01 total');
   await page.click('[data-lines="4"]');
-  ok('4 lines total', (await page.locator('#bet-total').innerText()) === '4 total');
+  ok('4 lines total', (await page.locator('#bet-total').innerText()) === '$0.04 total');
   ok('half preset marks 4 chips', await page.locator('#linegrid .linechip.is-on').count() === 4);
   await page.click('[data-lines="8"]');
 
   // ---- bet controls ----
+  await page.click('#bet-max');
+  ok('max bet uses the level 1 per-line ceiling',
+     (await page.locator('#bet').innerText()) === '$0.06' &&
+     (await page.locator('#bet-total').innerText()) === '$0.48 total');
+  ok('max bet disables at the ceiling', await page.locator('#bet-max').isDisabled());
+  for (let step = 0; step < 5; step++) await page.click('#bet-down');
+  ok('bet can be lowered after max bet', (await page.locator('#bet').innerText()) === '$0.01');
   await page.click('#bet-up');
   await page.click('#bet-up');
-  ok('bet per line 3', (await page.locator('#bet').innerText()) === '3');
-  ok('total = bet x lines', (await page.locator('#bet-total').innerText()) === '24 total');
+  ok('bet per line three cents', (await page.locator('#bet').innerText()) === '$0.03');
+  ok('total equals bet times lines', (await page.locator('#bet-total').innerText()) === '$0.24 total');
 
   // ---- spin mechanics ----
-  const b0 = await page.locator('#balance').innerText().then(Number);
+  const b0 = await readBalance();
   await page.click('#spin');
   ok('spin disabled while spinning', await page.locator('#spin').isDisabled());
   await page.waitForFunction(() => !NeonReels.state.spinning, null, { timeout: 10000 });
   await page.waitForTimeout(120);
   ok('spin re-enabled', await page.locator('#spin').isEnabled());
-  ok('balance moved', (await page.locator('#balance').innerText().then(Number)) !== b0);
-  ok('xp awarded', !(await page.locator('#xp-text').innerText()).startsWith('0 /'),
-     await page.locator('#xp-text').innerText());
+  ok('spin HUD balance updates with gameplay',
+     await page.locator('#controls-balance-amount').innerText() ===
+     await page.locator('#balance-amount').innerText());
+  ok('balance moved', (await readBalance()) !== b0);
+  ok('xp awarded', !(await page.locator('#xp-text').textContent()).startsWith('0 /'),
+     await page.locator('#xp-text').textContent());
 
   await page.click('#reset');
-  ok('reset restores bankroll', (await page.locator('#balance').innerText()) === '1000');
-  ok('reset returns bet to minimum', (await page.locator('#bet').innerText()) === '1');
+  ok('reset restores ten dollar bankroll', (await page.locator('#balance').innerText()) === '$10.00');
+  ok('reset returns bet to one cent', (await page.locator('#bet').innerText()) === '$0.01');
 
   // ---- deterministic win: every pick lands on pool[0] (cherry) ----
-  const cost = Number((await page.locator('#bet-total').innerText()).match(/\d+/)[0]);
+  const cost = parseMoney(await page.locator('#bet-total').innerText());
   const winSpin = await page.evaluate(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const real = Math.random;
@@ -88,15 +516,16 @@ const ok = (label, cond, extra) => {
       lit: document.querySelectorAll('.symbol.is-lit').length,
       polylines: document.querySelectorAll('#paylines polyline').length,
       legend: [...document.querySelectorAll('.linelegend__chip')].map(c => c.textContent),
-      balance: Number(document.getElementById('balance').textContent)
+      balance: NeonReels.state.balance
     };
   });
-  ok('forced spin pays', /^WIN \d+$|^★ JACKPOT/.test(winSpin.marquee), winSpin.marquee);
+  ok('forced spin pays', /^WIN \$\d[\d,]*\.\d{2}$|^★ JACKPOT \$\d[\d,]*\.\d{2} ★$/.test(winSpin.marquee),
+     winSpin.marquee);
   ok('winning cells lit', winSpin.lit >= 9, winSpin.lit);
   ok('winning line drawn', winSpin.polylines >= 1, winSpin.polylines);
   ok('legend names the line', winSpin.legend.length >= 1, JSON.stringify(winSpin.legend));
-  const won = Number(winSpin.marquee.match(/(\d+)/)[1]);
-  ok('balance = 1000 - cost + win', winSpin.balance === 1000 - cost + won,
+  const won = parseMoney(winSpin.marquee);
+  ok('balance = 1000 cents - cost + win', winSpin.balance === 1000 - cost + won,
      winSpin.balance + ' vs ' + (1000 - cost + won));
 
   // ---- payline geometry on real symbol centres ----
@@ -134,12 +563,28 @@ const ok = (label, cond, extra) => {
   }
 
   // ---- leveling ----
+  await setStore({
+    balance: 100000,
+    bet: 1,
+    level: 5,
+    xp: 0,
+    lineCount: 8,
+    cabinetProgress: {
+      neon: { level: 5, xp: 0, defeatedBosses: ['ember-wyrm'], activeBoss: null }
+    }
+  });
+  await page.reload();
+  await page.waitForTimeout(200);
   const levelUp = await page.evaluate(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const before = document.getElementById('level').textContent;
     const beforeSize = document.getElementById('grid-size').textContent;
-    // enough xp to cross into the 4x4 band (level 6) so the board really grows
-    NeonReels.grantXp(NeonReels.model.xpNeeded(before) * 12);
+    // Reach level 6 exactly so the following spin does not cross a second grid boundary.
+    let remaining = 0;
+    for (let level = NeonReels.state.level; level < 6; level++) {
+      remaining += NeonReels.model.xpNeeded(level) - (level === NeonReels.state.level ? NeonReels.state.xp : 0);
+    }
+    NeonReels.grantXp(remaining);
     await sleep(60);
     return {
       before,
@@ -177,21 +622,128 @@ const ok = (label, cond, extra) => {
   ok('pending rebuild cleared', grew.pending === false);
 
   // ---- level 30 board and unlocked tiers ----
-  await setStore({ balance: 100000, bet: 1, level: 30, xp: 0, lineCount: 22 });
+  await setStore(progressionStore(30));
   await page.reload();
   await page.waitForTimeout(400);
-  ok('level 30 label', (await page.locator('#grid-size').innerText()) === '10 × 10 grid');
+  ok('level 30 label', (await page.locator('#grid-size').textContent()) === '10 × 10 grid');
   ok('10 reels at level 30', await page.locator('.reel').count() === 10);
   ok('22 paylines at level 30', await page.locator('#linegrid .linechip').count() === 22);
-  ok('all wild tiers unlocked', await page.locator('#features .feature.is-on').count() === 7);
-  ok('bet ceiling scales with level', await page.evaluate(() => {
-    document.getElementById('bet-up').click();
-    return document.getElementById('bet').textContent;
-  }) === '2');
-  ok('wild rows visible in paytable', await page.locator('#wildlist .wildrow').count() === 7);
+  ok('all wild tiers unlocked', await page.locator('#features .feature.is-on').count() === 8);
+  await page.click('#bet-max');
+  ok('max bet scales with level', (await page.locator('#bet').innerText()) === '$0.35');
+  ok('wild rows visible in paytable', await page.locator('#wildlist .wildrow').count() === 8);
+
+  const columnModel = await page.evaluate(() => {
+    const level = 18;
+    const wild = NeonReels.model.wildsAt(level, NeonReels.state.theme)
+      .find(symbol => symbol.feature === 'column');
+    const pool = NeonReels.model.buildPool(level, NeonReels.state.theme);
+    const rolls = Array(9).fill(0.5).concat([0.01, 0.5]);
+    const columns = NeonReels.model.randomColumns(3, pool, () => rolls.shift() || 0.5, wild);
+    const index = NeonReels.model.columnIndex(columns);
+    return {
+      trigger: NeonReels.model.featureTrigger(columns),
+      index,
+      full: columns[index].length === 3 &&
+        columns[index].every(symbol => symbol.feature === 'column'),
+      poolExcludesColumn: !pool.some(symbol => symbol.feature === 'column'),
+      singleSymbolAcrossRows: columns[index].every(symbol => symbol === wild),
+      bannerName: wild.name,
+      partialTrigger: NeonReels.model.featureTrigger(columns.map((column, i) => {
+        const copy = column.slice();
+        if (i === index) copy[0] = pool[0];
+        return copy;
+      }))
+    };
+  });
+  ok('one banner symbol fills the reel and triggers the feature',
+    columnModel.trigger === 'column' && columnModel.index === 1 &&
+      columnModel.full && columnModel.poolExcludesColumn &&
+      columnModel.singleSymbolAcrossRows &&
+      columnModel.bannerName === 'Column Banner' &&
+      columnModel.partialTrigger !== 'column',
+    JSON.stringify(columnModel));
+
+  const columnGame = await page.evaluate(async () => {
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+    const size = NeonReels.model.gridSize(NeonReels.state.level);
+    const originalRandom = Math.random;
+    let calls = 0;
+    Math.random = () => {
+      calls++;
+      if (calls <= size * size) return 0.5;
+      if (calls === size * size + 1) return 0.01;
+      if (calls === size * size + 2) return 0.55;
+      return 0.5;
+    };
+    document.getElementById('spin').click();
+    Math.random = originalRandom;
+    for (let i = 0; i < 120 && !window.MiniGames.isOpen(); i++) await sleep(100);
+    if (!window.MiniGames.isOpen()) return { opened: false };
+    const title = document.querySelector('.minigame__title').textContent;
+    const column = NeonReels.model.columnIndex(NeonReels.state.grid);
+    const fullColumn = column >= 0 &&
+      NeonReels.state.grid[column].every(symbol => symbol.feature === 'column');
+    const banners = document.querySelectorAll('.reel.is-column-wild .column-banner');
+    const banner = banners[0];
+    const bannerHeight = banner ? banner.getBoundingClientRect().height : 0;
+    const reelHeight = banner ? banner.parentElement.getBoundingClientRect().height : 0;
+    const startingWilds = document.querySelectorAll('.sticky__cell.is-sticky').length;
+    const bonusRandom = Math.random;
+    Math.random = () => 0.5;
+    const cells = Array.from(document.querySelectorAll('.sticky__cell'));
+    const beforeSpin = cells.map(cell => ({ sticky: cell.classList.contains('is-sticky'), glyph: cell.textContent }));
+    document.querySelector('.minigame__spin').click();
+    await sleep(500);
+    const visibleMotion = cells.some((cell, index) =>
+      !beforeSpin[index].sticky && cell.textContent !== beforeSpin[index].glyph);
+    const lockedStayedStill = cells.every((cell, index) =>
+      !beforeSpin[index].sticky || cell.textContent === beforeSpin[index].glyph);
+    const activeReels = Array.from(document.querySelectorAll('.sticky__reel'))
+      .filter(reel => Array.from(reel.querySelectorAll('.sticky__cell'))
+        .some(cell => !cell.classList.contains('is-sticky')));
+    const rollingDown = activeReels.length > 0 && activeReels.every(reel => {
+      const rollingCells = Array.from(reel.querySelectorAll(
+        '.sticky__cell:not(.is-sticky) .sticky__glyph'));
+      return reel.classList.contains('is-spinning') && rollingCells.length > 0 &&
+        rollingCells.every(cell => {
+          const style = getComputedStyle(cell);
+          return style.animationName === 'sticky-roll' && style.animationDirection === 'normal';
+        });
+    });
+    await sleep(900);
+    Math.random = bonusRandom;
+    const collect = Array.from(document.querySelectorAll('.minigame__foot button'))
+      .find(button => button.textContent.startsWith('Collect'));
+    const won = !!collect && !collect.disabled;
+    if (won) collect.click();
+    const continueButton = Array.from(document.querySelectorAll('.minigame__foot button'))
+      .find(button => button.textContent === 'Continue');
+    if (continueButton && !continueButton.disabled) continueButton.click();
+    await sleep(100);
+    return { opened: true, title, column, fullColumn, bannerCount: banners.length,
+      bannerLabel: banner && banner.getAttribute('aria-label'), bannerHeight, reelHeight,
+      startingWilds, won,
+      visibleMotion, lockedStayedStill, rollingDown,
+      closed: !window.MiniGames.isOpen() };
+  });
+  ok('column trigger starts a sticky-wild bonus with a locked reel',
+    columnGame.opened && columnGame.title === 'STICKY COLUMN' &&
+      columnGame.column === 5 && columnGame.fullColumn &&
+      columnGame.startingWilds === 3 && columnGame.won && columnGame.closed,
+    JSON.stringify(columnGame));
+  ok('one banner icon spans the full landed reel',
+    columnGame.bannerCount === 1 && columnGame.bannerLabel === 'Column Banner' &&
+      columnGame.reelHeight > 0 &&
+      columnGame.bannerHeight > columnGame.reelHeight - 12 &&
+      columnGame.bannerHeight <= columnGame.reelHeight,
+    JSON.stringify(columnGame));
+  ok('sticky column respin visibly cycles unlocked reel symbols', columnGame.visibleMotion);
+  ok('locked wilds stay still during the respin', columnGame.lockedStayedStill);
+  ok('every available reel rolls from top to bottom', columnGame.rollingDown);
 
   // ---- bonus hunt mini game ----
-  const hunt = await page.evaluate(async () => {
+  let hunt = await page.evaluate(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const realRandom = Math.random;
     // every pick returns the gift wild so the trigger always fires
@@ -203,32 +755,83 @@ const ok = (label, cond, extra) => {
     Math.random = realRandom;
     for (let i = 0; i < 60 && !window.MiniGames.isOpen(); i++) await sleep(100);
     if (!window.MiniGames.isOpen()) return { opened: false };
-    const before = Number(document.getElementById('balance').textContent);
+    const before = NeonReels.state.balance;
     const title = document.querySelector('.minigame__title').textContent;
-    const chests = document.querySelectorAll('.chest').length;
-    document.querySelector('.chest').click();
-    await sleep(60);
-    const result = document.querySelector('.minigame__result');
-    const collect = document.querySelector('.minigame__done');
-    const shown = result ? result.querySelector('.minigame__amount').textContent : null;
-    collect.click();
-    await sleep(120);
+    const tileCount = document.querySelectorAll('.hunt__tile').length;
+    const choices = document.querySelector('.hunt__meter').textContent;
     return {
       opened: true,
       title,
-      chests,
-      shown,
-      label: result ? result.querySelector('.minigame__label').textContent : null,
-      gained: Number(document.getElementById('balance').textContent) - before,
-      closed: !window.MiniGames.isOpen()
+      before,
+      tileCount,
+      choices
     };
   });
+  if (hunt.opened) {
+    const result = await finishHunt();
+    hunt = Object.assign(hunt, result, { gained: await readBalance() - hunt.before });
+  }
   ok('gift wilds open Bonus Hunt', hunt.opened, JSON.stringify(hunt));
-  ok('hunt titled and offers 3 chests', hunt.title === 'BONUS HUNT' && hunt.chests === 3,
-     hunt.title + ' chests=' + hunt.chests);
-  ok('hunt reports a whole number of credits', hunt.shown !== null && /^\+?\d+$/.test(hunt.shown), hunt.shown);
-  ok('hunt credits the balance', hunt.gained === Number(hunt.shown), hunt.gained + ' vs ' + hunt.shown);
-  ok('overlay closes after collecting', hunt.closed === true);
+  ok('hunt offers ten choices on the 6 x 6 board',
+     hunt.title === 'BONUS HUNT' && hunt.tileCount === 36 &&
+       hunt.choices === 'Choices 0 / 10 · Matches 0' &&
+       hunt.finalChoices.startsWith('Choices 10 / 10'),
+     hunt.title + ' tiles=' + hunt.tileCount + ' ' + hunt.finalChoices);
+  ok('a mismatch uses one choice', hunt.firstMismatchChoices === 1, hunt.firstMismatchChoices);
+  ok('a match does not use a choice',
+     hunt.firstMatchChoiceUsage === null ||
+       hunt.firstMatchChoiceUsage.before === hunt.firstMatchChoiceUsage.after,
+     JSON.stringify(hunt.firstMatchChoiceUsage));
+  ok('hunt reports a USD amount', hunt.shown !== null && /^\+?\$\d[\d,]*\.\d{2}$/.test(hunt.shown), hunt.shown);
+  ok('hunt credits the balance', hunt.gained === parseMoney(hunt.shown), hunt.gained + ' vs ' + hunt.shown);
+  ok('hunt completes and closes after ten mismatches', hunt.completed && hunt.closed === true);
+
+  const matchedHunt = await page.evaluate(async () => {
+    const realRandom = Math.random;
+    Math.random = () => 0.999999;
+    const pending = window.MiniGames.hunt({ base: 100, level: 30 });
+    Math.random = realRandom;
+    const tiles = document.querySelectorAll('.hunt__tile');
+    const meter = document.querySelector('.hunt__meter');
+    tiles[0].click();
+    tiles[1].click();
+    const firstPairMatched = tiles[0].classList.contains('is-match') &&
+      tiles[1].classList.contains('is-match');
+    const choicesAfterFirstMatch = meter.textContent;
+    for (let pair = 1; pair < tiles.length / 2; pair++) {
+      tiles[pair * 2].click();
+      tiles[pair * 2 + 1].click();
+    }
+    const result = document.querySelector('.minigame__result');
+    const shown = result.querySelector('.minigame__amount').textContent;
+    const matches = document.querySelectorAll('.hunt__tile.is-match').length / 2;
+    const finalChoices = meter.textContent;
+    document.querySelector('.minigame__done').click();
+    const actual = (await pending).amount;
+    const pairsPerPrize = window.SlotModel.HUNT_TILES / 2 /
+      window.SlotModel.HUNT_PRIZES.length;
+    const totalPrize = window.SlotModel.HUNT_PRIZES.reduce((sum, prize) => sum + prize, 0) *
+      pairsPerPrize;
+    const expected = Math.round(100 * totalPrize * window.SlotModel.HUNT_BASE *
+      window.SlotModel.HUNT_MATCH_SCALE);
+    return {
+      firstPairMatched,
+      choicesAfterFirstMatch,
+      finalChoices,
+      matches,
+      shown,
+      actual,
+      expected
+    };
+  });
+  ok('a match leaves all ten choices available',
+    matchedHunt.firstPairMatched && matchedHunt.choicesAfterFirstMatch.startsWith('Choices 0 / 10'),
+    matchedHunt.choicesAfterFirstMatch);
+  ok('matching all pairs completes and awards the scaled prizes',
+    matchedHunt.matches === 18 && matchedHunt.finalChoices.startsWith('Choices 0 / 10') &&
+      matchedHunt.actual === matchedHunt.expected &&
+      parseMoney(matchedHunt.shown) === matchedHunt.expected,
+    JSON.stringify(matchedHunt));
 
   // ---- mine field mini game ----
   const mine = await page.evaluate(async () => {
@@ -260,7 +863,7 @@ const ok = (label, cond, extra) => {
       cashEnabled = !document.querySelector('.minigame__cash').disabled;
       label = document.querySelector('.mine__ladder').textContent;
       if (!cashEnabled) continue;
-      const before = Number(document.getElementById('balance').textContent);
+      const before = NeonReels.state.balance;
       document.querySelector('.minigame__cash').click();
       await sleep(60);
       const shown = document.querySelector('.minigame__result .minigame__amount').textContent;
@@ -268,7 +871,7 @@ const ok = (label, cond, extra) => {
       await sleep(120);
       return {
         opened: true, tiles, cashBefore, cashEnabled, label, shown, attempts: attempt,
-        gained: Number(document.getElementById('balance').textContent) - before,
+        gained: NeonReels.state.balance - before,
         closed: !window.MiniGames.isOpen()
       };
     }
@@ -279,7 +882,7 @@ const ok = (label, cond, extra) => {
   ok('cash out locked before a reveal', mine.cashBefore === true);
   ok('cash out unlocked after a gem', mine.cashEnabled === true);
   ok('ladder shown', /^x[\d.]+$/.test(mine.label), mine.label);
-  ok('mine credits the balance', mine.gained === Number(mine.shown), mine.gained + ' vs ' + mine.shown);
+  ok('mine credits the balance', mine.gained === parseMoney(mine.shown), mine.gained + ' vs ' + mine.shown);
   ok('mine overlay closes', mine.closed === true);
 
   // ---- bust path ----
@@ -287,7 +890,7 @@ const ok = (label, cond, extra) => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     MiniGames.mine({ base: 10, level: 1 }).then(() => {});
     await sleep(80);
-    const before = Number(document.getElementById('balance').textContent);
+    const before = NeonReels.state.balance;
     let guard = 0;
     while (document.querySelector('.minigame__result') === null && guard++ < 25) {
       const fresh = document.querySelector('.mine:not(.is-gem):not(.is-bomb):not([disabled])');
@@ -304,11 +907,11 @@ const ok = (label, cond, extra) => {
       busted: result && result.className.includes('is-bust'),
       label,
       shown: result ? result.querySelector('.minigame__amount').textContent : null,
-      delta: Number(document.getElementById('balance').textContent) - before
+      delta: NeonReels.state.balance - before
     };
   });
   ok('hitting a bomb busts the round', bust.busted === true, JSON.stringify(bust));
-  ok('bust pays nothing', bust.shown === '0' && bust.delta === 0, bust.shown + ' / ' + bust.delta);
+  ok('bust pays nothing', bust.shown === '$0.00' && bust.delta === 0, bust.shown + ' / ' + bust.delta);
 
   // ---- sticky wilds mini game ----
   const sticky = await page.evaluate(async () => {
@@ -366,7 +969,7 @@ const ok = (label, cond, extra) => {
       button: document.querySelector('.minigame__spin').textContent
     };
 
-    const before = Number(document.getElementById('balance').textContent);
+    const before = NeonReels.state.balance;
     let respins = 1;
     while (respins < 12 && (await spinAndWait())) respins++;
 
@@ -384,7 +987,7 @@ const ok = (label, cond, extra) => {
       board, afterFirst, respins,
       shown,
       settled,
-      gained: Number(document.getElementById('balance').textContent) - before,
+      gained: NeonReels.state.balance - before,
       closed: !window.MiniGames.isOpen()
     };
   });
@@ -397,8 +1000,8 @@ const ok = (label, cond, extra) => {
      /3 respins back/.test(sticky.afterFirst.meter),
      sticky.afterFirst.button + ' / ' + sticky.afterFirst.meter);
   ok('round runs past the original 3 respins', sticky.respins === 4, sticky.respins + ' respins');
-  ok('sticky pays out', Number(sticky.shown) > 0, sticky.shown);
-  ok('sticky hands the payout to its caller', sticky.settled === Number(sticky.shown),
+  ok('sticky pays out', parseMoney(sticky.shown) > 0, sticky.shown);
+  ok('sticky hands the payout to its caller', sticky.settled === parseMoney(sticky.shown),
      sticky.settled + ' vs ' + sticky.shown);
   ok('sticky overlay closes', sticky.closed === true);
 
@@ -406,14 +1009,17 @@ const ok = (label, cond, extra) => {
   await page.click('#help');
   ok('paytable visible', await page.locator('#paytable').isVisible());
   ok('paytable symbol rows', await page.locator('#paylist li').count() === 8);
+  await page.click('#close-paytable');
   await page.click('#sound');
   ok('sound toggles on', (await page.locator('#sound').getAttribute('aria-pressed')) === 'true');
 
+  await page.click('#game-menu > summary');
   await page.click('#progress-reset');
+  await page.click('#game-menu > summary');
   await page.waitForTimeout(200);
   ok('reset level returns to 1', (await page.locator('#level').innerText()) === '1');
   ok('reset level rebuilds 3 reels', await page.locator('.reel').count() === 3);
-  ok('reset level clears xp', (await page.locator('#xp-text').innerText()).startsWith('0 /'));
+  ok('reset level clears xp', (await page.locator('#xp-text').textContent()).startsWith('0 /'));
 
   // ---- persistence ----
   await page.evaluate(() => NeonReels.grantXp(70));
@@ -422,29 +1028,105 @@ const ok = (label, cond, extra) => {
   await page.reload();
   await page.waitForTimeout(300);
   ok('level persists across reload', (await page.locator('#level').innerText()) === beforeReload, beforeReload);
-  ok('balance persists across reload', (await page.locator('#balance').innerText()) !== '0');
+  ok('balance persists across reload', (await readBalance()) > 0);
 
   // ---- auto play ----
   await page.click('#auto');
   await page.waitForTimeout(4000);
   ok('auto engaged', (await page.locator('#auto').getAttribute('aria-pressed')) === 'true');
   await page.click('#auto');
+  await page.waitForFunction(() => !NeonReels.state.spinning);
   ok('auto stopped', (await page.locator('#auto').getAttribute('aria-pressed')) === 'false');
 
   // ---- cabinets ----
-  await setStore({ balance: 100000, bet: 1, level: 12, xp: 0, lineCount: 12 });
+  await setStore({
+    balance: 100000,
+    bet: 1,
+    level: 12,
+    xp: 0,
+    lineCount: 12,
+    cabinetProgress: {
+      neon: { level: 12, xp: 0, defeatedBosses: ['ember-wyrm'], activeBoss: null }
+    }
+  });
   await page.reload();
   await page.waitForTimeout(300);
-  ok('four cabinets offered', await page.locator('#cabinets .cabinetbtn').count() === 4);
+  ok('fourteen cabinets offered', await page.locator('#cabinets .cabinetbtn').count() === 14);
   ok('one cabinet active', await page.locator('#cabinets .cabinetbtn.is-on').count() === 1);
+  ok('cabinet menu starts collapsed', !(await page.locator('#game-menu').evaluate(el => el.open)));
+  await page.click('#game-menu > summary');
+  ok('cabinet menu reveals the cabinet picker',
+     await page.locator('#cabinets [data-cabinet="neon"]').isVisible());
+  await page.click('#game-menu > summary');
   ok('neon cabinet active by default',
      (await page.locator('#cabinets .cabinetbtn.is-on').getAttribute('data-cabinet')) === 'neon');
 
+  const cabinetLevels = await page.evaluate(() => {
+    NeonReels.setTheme('brickquest');
+    const freshLevel = NeonReels.state.level;
+    NeonReels.grantXp(60);
+    const advancedLevel = NeonReels.state.level;
+    const brickBossName = document.getElementById('boss-name').textContent;
+    const brickBossImageHidden = document.getElementById('boss-image').hidden;
+    NeonReels.setTheme('neon');
+    const neonLevel = NeonReels.state.level;
+    const neonNextBoss = document.getElementById('boss-name').textContent;
+    NeonReels.setTheme('brickquest');
+    const restoredLevel = NeonReels.state.level;
+    NeonReels.grantXp(360);
+    const brickBossPromptOpened = document.getElementById('boss-prompt').open &&
+      document.getElementById('boss-prompt-title').textContent === 'The Pixel Ogre';
+    document.getElementById('boss-prompt-fight').click();
+    const brickBossReady = NeonReels.state.level === 5 &&
+      document.getElementById('boss-status').textContent === 'BOSS ENCOUNTER' &&
+      document.getElementById('boss-name').textContent === 'The Pixel Ogre';
+    document.getElementById('progress-reset').click();
+    const brickBossReset = NeonReels.state.level === 1 &&
+      NeonReels.state.cabinetProgress.brickquest.defeatedBosses.length === 0 &&
+      NeonReels.state.cabinetProgress.brickquest.activeBoss === null &&
+      document.getElementById('boss-name').textContent === 'The Pixel Ogre' &&
+      document.getElementById('boss-action').disabled;
+    NeonReels.setTheme('neon');
+    return {
+      freshLevel, advancedLevel, neonLevel, restoredLevel, neonNextBoss, brickBossReady, brickBossName,
+      brickBossReset, brickBossPromptOpened, brickBossImageHidden
+    };
+  });
+  ok('new cabinet starts at level 1', cabinetLevels.freshLevel === 1, cabinetLevels.freshLevel);
+  ok('cabinet keeps its own level and restores it',
+     cabinetLevels.advancedLevel === 2 && cabinetLevels.restoredLevel === 2, JSON.stringify(cabinetLevels));
+  ok('legacy cabinet progress stops at the next boss gate',
+     cabinetLevels.neonLevel === 10 && await page.locator('#level').innerText() === '10',
+     cabinetLevels.neonLevel);
+  ok('boss ladder is independent for each cabinet',
+     cabinetLevels.neonNextBoss === 'The Thorn Queen' &&
+     cabinetLevels.brickBossName === 'The Pixel Ogre' && cabinetLevels.brickBossReady,
+     JSON.stringify(cabinetLevels));
+  ok('Ember Wyrm artwork is Neon-only', cabinetLevels.brickBossImageHidden === true);
+  ok('boss prompt can start that cabinet-specific fight',
+     cabinetLevels.brickBossPromptOpened && cabinetLevels.brickBossReady,
+     JSON.stringify(cabinetLevels));
+  ok('reset level clears only the active cabinet boss progress',
+     cabinetLevels.brickBossReset && cabinetLevels.neonLevel === 10,
+     JSON.stringify(cabinetLevels));
+  ok('cabinet picker shows each level',
+     (await page.locator('[data-cabinet="brickquest"] .cabinetbtn__tag').textContent()).includes('LV 1'));
+
   /* Each cabinet must repaint the logo, the palette and the whole symbol table. */
   const expected = {
-    brickquest: { logo: 'BRICKQUEST', accent: '#4cc9f0', low: '🧱', wild: '🍀' },
-    realmquest: { logo: 'REALMQUEST', accent: '#7bd389', low: '🛡️', wild: '🍃' },
-    turbodash: { logo: 'TURBODASH', accent: '#35a7ff', low: '👟', wild: '🌀' }
+    brickquest: { logo: 'BRICKQUEST', accent: '#4cc9f0', low: '🧱', wild: 'Clover', boss: 'The Pixel Ogre' },
+    realmquest: { logo: 'REALMQUEST', accent: '#7bd389', low: '🛡️', wild: 'Windleaf', boss: 'The Ashen Lich' },
+    deepcurrent: { logo: 'DEEPCURRENT', accent: '#3be0cf', low: '🐚', wild: 'Surge Wild', boss: 'The Reef Warden' },
+    candycascade: { logo: 'CANDYCASCADE', accent: '#ff71c8', low: '🍭', wild: 'Sugar Wild', boss: 'The Gumdrop Golem' },
+    wildwood: { logo: 'WILDWOOD', accent: '#8ee35f', low: '🍃', wild: 'Canopy Call', boss: 'The Vine Stalker' },
+    corsaircove: { logo: 'CORSAIRCOVE', accent: '#48d2ca', low: '🪙', wild: 'Jolly Wild', boss: 'The Barnacle Buccaneer' },
+    sunscarab: { logo: 'SUNSCARAB', accent: '#f4c453', low: '🪲', wild: 'Sun Wild', boss: 'The Dune Sphinx' },
+    moonlitmidway: { logo: 'MOONLITMIDWAY', accent: '#d58bff', low: '🎟️', wild: 'Big Top Wild', boss: 'The Jinx Jester' },
+    clockworkcoast: { logo: 'CLOCKWORKCOAST', accent: '#e9ad55', low: '⚙️', wild: 'Gearshift Wild', boss: 'The Brass Basilisk' },
+    frostfall: { logo: 'FROSTFALL', accent: '#8be9ff', low: '❄️', wild: 'Frost Wild', boss: 'The Frost Wolf' },
+    skybound: { logo: 'SKYBOUND', accent: '#70d7ff', low: '🪶', wild: 'Cloud Wild', boss: 'The Cloud Raider' },
+    starvoyage: { logo: 'STARVOYAGE', accent: '#bd88ff', low: '🌟', wild: 'Cosmic Wild', boss: 'The Lunar Sentinel' },
+    turbodash: { logo: 'TURBODASH', accent: '#35a7ff', low: '👟', wild: 'Vortex', boss: 'The Track Phantom' }
   };
 
   for (const [key, want] of Object.entries(expected)) {
@@ -456,6 +1138,7 @@ const ok = (label, cond, extra) => {
       const t = model.theme(NeonReels.state.theme);
       return {
         key: NeonReels.state.theme,
+        boss: document.getElementById('boss-name').textContent,
         logo: document.getElementById('logo').textContent,
         title: document.title,
         accent: getComputedStyle(document.documentElement).getPropertyValue('--neon').trim(),
@@ -474,28 +1157,27 @@ const ok = (label, cond, extra) => {
     ok(`${key}: document title repainted`,
        seen.title.toLowerCase().startsWith(want.logo.slice(0, 4).toLowerCase()), seen.title);
     ok(`${key}: palette applied`, seen.accent.toLowerCase() === want.accent, seen.accent);
+    ok(`${key}: uses its own boss ladder`, seen.boss === want.boss, seen.boss);
     ok(`${key}: cabinet attribute set`, seen.cabinetAttr === key, seen.cabinetAttr);
     ok(`${key}: own symbol set`, seen.lowGlyph === want.low && seen.paytableFirst === want.low,
        seen.lowGlyph + ' / ' + seen.paytableFirst);
     ok(`${key}: pool draws from its own symbols`, seen.poolLow === seen.lowName,
        seen.poolLow + ' vs ' + seen.lowName);
     ok(`${key}: paytable has 8 rows`, seen.paytableSyms === 8, seen.paytableSyms);
-    ok(`${key}: wild rail uses its own glyphs`, seen.wildRail.toLowerCase().includes('clover') ||
-       seen.wildRail.toLowerCase().includes('windleaf') || seen.wildRail.toLowerCase().includes('vortex'),
-       seen.wildRail);
+    ok(`${key}: wild rail uses its own name`, seen.wildRail === want.wild, seen.wildRail);
   }
 
   // ---- a spin in a switched cabinet actually settles ----
   const switched = await page.evaluate(async () => {
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const before = Number(document.getElementById('balance').textContent);
+    const before = NeonReels.state.balance;
     document.getElementById('spin').click();
     for (let i = 0; i < 120 && NeonReels.state.spinning; i++) await sleep(100);
     await sleep(250);
     return {
       theme: NeonReels.state.theme,
       marquee: document.getElementById('marquee').textContent,
-      balance: Number(document.getElementById('balance').textContent),
+      balance: NeonReels.state.balance,
       before,
       glyphs: [...new Set([...document.querySelectorAll('.reel .symbol')]
         .map(n => n.textContent))].length
@@ -503,7 +1185,7 @@ const ok = (label, cond, extra) => {
   });
   ok('switched cabinet spins', switched.theme === 'turbodash', switched.theme);
   ok('switched cabinet shows a settled result',
-     /^WIN \d+$|^★ JACKPOT|No win this spin|.* (CACHE|VAULT|RUN|HUNT|FIELD) /.test(switched.marquee) ||
+     /^WIN \$\d[\d,]*\.\d{2}$|^★ JACKPOT \$\d[\d,]*\.\d{2} ★$|No win this spin|.* (CACHE|VAULT|RUN|HUNT|FIELD) /.test(switched.marquee) ||
      switched.marquee.length > 0, switched.marquee);
   ok('switched cabinet has its own symbol pool', switched.glyphs >= 3, switched.glyphs + ' distinct glyphs');
   ok('switched cabinet moves the balance', switched.balance !== switched.before,
@@ -512,11 +1194,18 @@ const ok = (label, cond, extra) => {
   // ---- feature rounds speak the cabinet's language ----
   for (const [key, title] of [['brickquest', 'ITEM CACHE'], ['realmquest', 'RELIC CACHE'],
                               ['turbodash', 'DART BOARD']]) {
-    const round = await page.evaluate(async k => {
+    const round = await page.evaluate(async ({ key, bossIds }) => {
       const sleep = ms => new Promise(r => setTimeout(r, ms));
-      NeonReels.setTheme(k);
+      NeonReels.setTheme(key);
+      NeonReels.state.cabinetProgress[key].defeatedBosses = bossIds.slice(0, 2);
+      let xpToTwelve = 0;
+      for (let level = NeonReels.state.level; level < 12; level++) {
+        xpToTwelve += NeonReels.model.xpNeeded(level) -
+          (level === NeonReels.state.level ? NeonReels.state.xp : 0);
+      }
+      if (xpToTwelve > 0) NeonReels.grantXp(xpToTwelve);
       await sleep(80);
-      const pool = NeonReels.model.buildPool(NeonReels.state.level, k);
+      const pool = NeonReels.model.buildPool(NeonReels.state.level, key);
       const idx = pool.findIndex(s => s.feature === 'hunt');
       const real = Math.random;
       Math.random = () => (idx + 0.5) / pool.length;
@@ -525,34 +1214,39 @@ const ok = (label, cond, extra) => {
       for (let i = 0; i < 80 && !window.MiniGames.isOpen(); i++) await sleep(100);
       if (!window.MiniGames.isOpen()) return { opened: false };
       const shown = document.querySelector('.minigame__title').textContent;
-      const glyph = document.querySelector('.chest').textContent;
-      document.querySelector('.chest').click();
-      await sleep(60);
-      document.querySelector('.minigame__done').click();
-      await sleep(120);
-      return { opened: true, shown, glyph, closed: !window.MiniGames.isOpen() };
-    }, key);
+      const tiles = document.querySelectorAll('.hunt__tile');
+      const glyph = tiles[0].textContent;
+      const choices = document.querySelector('.hunt__meter').textContent;
+      return { opened: true, shown, glyph, choices };
+    }, { key, bossIds: bossIdsByTheme[key] });
+    const finished = round.opened ? await finishHunt() : { completed: false, closed: false };
     ok(`${key}: feature round opens themed`, round.opened, JSON.stringify(round));
     ok(`${key}: hunt titled ${title}`, round.shown === title, round.shown);
     ok(`${key}: hunt uses its own glyph`, round.glyph && round.glyph.length > 0, round.glyph);
-    ok(`${key}: feature round closes`, round.closed === true);
+    ok(`${key}: hunt starts with ten choices`,
+      round.choices === 'Choices 0 / 10 · Matches 0' && finished.initialChoices,
+      round.choices);
+    ok(`${key}: hunt completes after ten mismatches`,
+      finished.completed && finished.finalChoices.startsWith('Choices 10 / 10'),
+      finished.finalChoices);
+    ok(`${key}: feature round closes`, finished.closed === true);
   }
 
   // ---- theme persists ----
-  await setStore({ balance: 100000, bet: 1, level: 12, xp: 0, lineCount: 12, theme: 'realmquest' });
+  await setStore(progressionStore(12, 'realmquest'));
   await page.reload();
   await page.waitForTimeout(300);
   ok('cabinet persists across reload', await page.evaluate(() => NeonReels.state.theme) === 'realmquest');
   ok('palette restored from save',
      (await page.locator('#cabinets .cabinetbtn.is-on').getAttribute('data-cabinet')) === 'realmquest');
-  await setStore({ balance: 100000, bet: 1, level: 12, xp: 0, lineCount: 12 });
+  await setStore(progressionStore(12));
   await page.reload();
   await page.waitForTimeout(300);
 
   // ---- responsive sweep at both ends of the progression ----
   for (const [level, width] of [[1, 900], [1, 620], [1, 460], [1, 380], [1, 320],
                                 [30, 900], [30, 620], [30, 460], [30, 380], [30, 320]]) {
-    await setStore({ balance: 100000, bet: 1, level, xp: 0, lineCount: M_LINE(level) });
+    await setStore(progressionStore(level));
     await page.reload();
     await page.setViewportSize({ width, height: 1000 });
     await page.waitForTimeout(250);
@@ -564,6 +1258,26 @@ const ok = (label, cond, extra) => {
     });
     ok(`no h-scroll @${width}px level ${level}`, overflow <= 1 && reelsFit,
        'overflow ' + overflow + 'px, reels fit ' + reelsFit);
+    const immersive = await page.evaluate(() => {
+      const machine = document.querySelector('.machine').getBoundingClientRect();
+      const grid = document.getElementById('grid').getBoundingClientRect();
+      return {
+        viewport: document.documentElement.clientWidth,
+        machine: machine.width,
+        grid: grid.width,
+        gridTop: grid.top,
+        gridHeight: grid.height,
+        gridBottom: grid.bottom,
+        viewportHeight: window.innerHeight
+      };
+    });
+    ok(`immersive reels fill screen @${width}px level ${level}`,
+       immersive.machine >= immersive.viewport - 1 &&
+       immersive.grid >= immersive.viewport - 50 &&
+       immersive.gridTop <= immersive.viewportHeight * 0.05 &&
+       immersive.gridHeight >= immersive.viewportHeight * 0.85 &&
+       immersive.gridBottom >= immersive.viewportHeight * 0.85,
+       JSON.stringify(immersive));
   }
 
   function M_LINE(level) {
@@ -572,7 +1286,7 @@ const ok = (label, cond, extra) => {
     return size * 2 + 2;
   }
 
-  await setStore({ balance: 100000, bet: 1, level: 30, xp: 0, lineCount: 22 });
+  await setStore(progressionStore(30));
   await page.setViewportSize({ width: 620, height: 1100 });
   await page.reload();
   await page.waitForTimeout(300);

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="frame" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff4fd8"/>
+      <stop offset="1" stop-color="#18e8ff"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="9" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0b0615"/>
+  <rect x="36" y="36" width="440" height="440" rx="88" fill="#160d2b" stroke="url(#frame)" stroke-width="16"/>
+  <rect x="82" y="112" width="348" height="288" rx="38" fill="#090611" stroke="#ff4fd8" stroke-width="12"/>
+  <path d="M108 170h296" stroke="#18e8ff" stroke-width="10" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M108 342h296" stroke="#18e8ff" stroke-width="10" stroke-linecap="round" filter="url(#glow)"/>
+  <path d="M198 188v136M314 188v136" stroke="#482454" stroke-width="8"/>
+  <text x="140" y="302" fill="#18e8ff" font-family="Arial,sans-serif" font-size="104" font-weight="900" text-anchor="middle">7</text>
+  <text x="256" y="302" fill="#ffe66d" font-family="Arial,sans-serif" font-size="104" font-weight="900" text-anchor="middle">7</text>
+  <text x="372" y="302" fill="#ff4fd8" font-family="Arial,sans-serif" font-size="104" font-weight="900" text-anchor="middle">7</text>
+</svg>

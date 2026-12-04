@@ -3,9 +3,11 @@
 
   var M = window.SlotModel;
 
-  var BET_MIN = 1;
-  var START_BALANCE = 1000;
+  // Balances, bets and payouts are stored as whole cents.
+  var BET_MIN_CENTS = 1;
+  var START_BALANCE_CENTS = 1000;
   var STORE_KEY = "neonreels.v4";
+  var balanceClickCount = 0;
   var STRIP_PAD = 16;
   var SPIN_BASE = 1080;
   var SPIN_PER_ROW = 26;
@@ -14,11 +16,197 @@
   var STAGGER_MIN = 110;
   var SPIN_EASE = "cubic-bezier(.16,.84,.28,1.04)";
 
+  var QUESTS = [
+    { chapter: "CHAPTER 1 · THE FIRST SPARK", title: "Learn the Reels", copy: "Play 5 spins to begin your legend.", stat: "spins", goal: 5 },
+    { chapter: "CHAPTER 2 · FORTUNE'S TRAIL", title: "Find Your Fortune", copy: "Land 3 winning spins.", stat: "wins", goal: 3 },
+    { chapter: "CHAPTER 3 · WILD MAGIC", title: "Awaken the Wilds", copy: "Trigger a bonus round.", stat: "features", goal: 1 },
+    { chapter: "CHAPTER 4 · THE OLD ROAD", title: "Walk the Side Paths", copy: "Complete a side quest: Rune Recall or Ember Run.", stat: "sideGames", goal: 1 },
+    { chapter: "CHAPTER 5 · THE BOSS GATES", title: "Slay a Gatekeeper", copy: "Defeat a boss. Winning spins damage the boss.", stat: "bosses", goal: 1 },
+    { chapter: "CHAPTER 6 · YOUR LEGEND", title: "A Name in the Stars", copy: "Land 10 winning spins.", stat: "wins", goal: 10 }
+  ];
+
+  var LEGACY_BOSS_LEVELS = {
+    "ember-wyrm": 5,
+    "thorn-queen": 10,
+    "stone-colossus": 15,
+    "storm-herald": 20,
+    "void-keeper": 25,
+    "crown-dragon": 30
+  };
+
+  var BOSSES = {
+    neon: [
+      { id: "ember-wyrm", name: "The Ember Wyrm", glyph: "🐉", level: 5, reward: 150 },
+      { id: "thorn-queen", name: "The Thorn Queen", glyph: "👑", level: 10, reward: 250 },
+      { id: "stone-colossus", name: "The Stone Colossus", glyph: "🗿", level: 15, reward: 350 },
+      { id: "storm-herald", name: "The Storm Herald", glyph: "🌩️", level: 20, reward: 500 },
+      { id: "void-keeper", name: "The Void Keeper", glyph: "🌌", level: 25, reward: 700 },
+      { id: "crown-dragon", name: "The Crown Dragon", glyph: "🔥", level: 30, reward: 1000 }
+    ],
+    brickquest: [
+      { id: "brickquest-pixel-ogre", name: "The Pixel Ogre", glyph: "👾", level: 5, reward: 150 },
+      { id: "brickquest-iron-golem", name: "The Iron Golem", glyph: "🧱", level: 10, reward: 250 },
+      { id: "brickquest-glitch-king", name: "The Glitch King", glyph: "👑", level: 15, reward: 350 },
+      { id: "brickquest-dungeon-mimic", name: "The Dungeon Mimic", glyph: "📦", level: 20, reward: 500 },
+      { id: "brickquest-lava-hydra", name: "The Lava Hydra", glyph: "🐲", level: 25, reward: 700 },
+      { id: "brickquest-8bit-overlord", name: "The 8-Bit Overlord", glyph: "🕹️", level: 30, reward: 1000 }
+    ],
+    realmquest: [
+      { id: "realmquest-ashen-lich", name: "The Ashen Lich", glyph: "💀", level: 5, reward: 150 },
+      { id: "realmquest-briar-witch", name: "The Briar Witch", glyph: "🧙", level: 10, reward: 250 },
+      { id: "realmquest-moonfang", name: "The Moonfang Beast", glyph: "🐺", level: 15, reward: 350 },
+      { id: "realmquest-crystal-titan", name: "The Crystal Titan", glyph: "💎", level: 20, reward: 500 },
+      { id: "realmquest-dread-knight", name: "The Dread Knight", glyph: "🛡️", level: 25, reward: 700 },
+      { id: "realmquest-world-serpent", name: "The World Serpent", glyph: "🐍", level: 30, reward: 1000 }
+    ],
+    turbodash: [
+      { id: "turbodash-track-phantom", name: "The Track Phantom", glyph: "👻", level: 5, reward: 150 },
+      { id: "turbodash-turbo-tyrant", name: "The Turbo Tyrant", glyph: "🏎️", level: 10, reward: 250 },
+      { id: "turbodash-voltage-viper", name: "The Voltage Viper", glyph: "🐍", level: 15, reward: 350 },
+      { id: "turbodash-gear-crusher", name: "The Gear Crusher", glyph: "⚙️", level: 20, reward: 500 },
+      { id: "turbodash-nitro-dragon", name: "The Nitro Dragon", glyph: "🐲", level: 25, reward: 700 },
+      { id: "turbodash-grand-prix-reaper", name: "The Grand Prix Reaper", glyph: "🏁", level: 30, reward: 1000 }
+    ]
+  };
+
+  var EXTRA_BOSSES = {
+    deepcurrent: [
+      ["reef-warden", "The Reef Warden", "🪸"], ["coral-queen", "The Coral Queen", "🧜‍♀️"],
+      ["abyss-shark", "The Abyss Shark", "🦈"], ["trench-kraken", "The Trench Kraken", "🐙"],
+      ["tidal-emperor", "The Tidal Emperor", "👑"], ["leviathan", "The Leviathan", "🐋"]
+    ],
+    candycascade: [
+      ["gumdrop-golem", "The Gumdrop Golem", "🍬"], ["sour-serpent", "The Sour Serpent", "🐍"],
+      ["taffy-titan", "The Taffy Titan", "🍭"], ["licorice-witch", "The Licorice Witch", "🧙"],
+      ["fudge-behemoth", "The Fudge Behemoth", "🍫"], ["sugar-dragon", "The Sugar Dragon", "🐲"]
+    ],
+    wildwood: [
+      ["vine-stalker", "The Vine Stalker", "🐆"], ["thornback-boar", "The Thornback Boar", "🐗"],
+      ["canopy-sentinel", "The Canopy Sentinel", "🦍"], ["spore-matriarch", "The Spore Matriarch", "🍄"],
+      ["elder-treant", "The Elder Treant", "🌳"], ["jungle-queen", "The Jungle Queen", "🐅"]
+    ],
+    corsaircove: [
+      ["barnacle-buccaneer", "The Barnacle Buccaneer", "🦀"], ["ghost-captain", "The Ghost Captain", "👻"],
+      ["kraken-corsair", "The Kraken Corsair", "🦑"], ["cannonback-brute", "The Cannonback Brute", "🦍"],
+      ["blacktide-queen", "The Blacktide Queen", "🏴‍☠️"], ["dread-admiral", "The Dread Admiral", "☠️"]
+    ],
+    sunscarab: [
+      ["dune-sphinx", "The Dune Sphinx", "🦁"], ["scarab-king", "The Scarab King", "🪲"],
+      ["sand-wraith", "The Sand Wraith", "👻"], ["obelisk-guardian", "The Obelisk Guardian", "🗿"],
+      ["sun-pharaoh", "The Sun Pharaoh", "👑"], ["tomb-devourer", "The Tomb Devourer", "🐍"]
+    ],
+    moonlitmidway: [
+      ["jinx-jester", "The Jinx Jester", "🤡"], ["phantom-ringmaster", "The Phantom Ringmaster", "🎩"],
+      ["carousel-wraith", "The Carousel Wraith", "🎠"], ["mirror-beast", "The Mirror Beast", "🪞"],
+      ["ticket-eater", "The Ticket Eater", "🎟️"], ["midnight-master", "The Midnight Master", "🎪"]
+    ],
+    clockworkcoast: [
+      ["brass-basilisk", "The Brass Basilisk", "🐍"], ["soot-golem", "The Soot Golem", "⚙️"],
+      ["boiler-baron", "The Boiler Baron", "🧔"], ["gear-griffin", "The Gear Griffin", "🦅"],
+      ["iron-automaton", "The Iron Automaton", "🤖"], ["clockwork-dragon", "The Clockwork Dragon", "🐉"]
+    ],
+    frostfall: [
+      ["frost-wolf", "The Frost Wolf", "🐺"], ["glacier-troll", "The Glacier Troll", "🧌"],
+      ["snow-witch", "The Snow Witch", "🧙‍♀️"], ["ice-colossus", "The Ice Colossus", "🗿"],
+      ["blizzard-king", "The Blizzard King", "👑"], ["polar-wyrm", "The Polar Wyrm", "🐉"]
+    ],
+    skybound: [
+      ["cloud-raider", "The Cloud Raider", "🏴‍☠️"], ["thunder-roc", "The Thunder Roc", "🦅"],
+      ["sky-serpent", "The Sky Serpent", "🐍"], ["storm-corsair", "The Storm Corsair", "👻"],
+      ["airship-leviathan", "The Airship Leviathan", "🚢"], ["gale-emperor", "The Gale Emperor", "🌪️"]
+    ],
+    starvoyage: [
+      ["lunar-sentinel", "The Lunar Sentinel", "🧑‍🚀"], ["comet-kraken", "The Comet Kraken", "🦑"],
+      ["nebula-queen", "The Nebula Queen", "👑"], ["void-oracle", "The Void Oracle", "🔮"],
+      ["supernova-titan", "The Supernova Titan", "🌟"], ["cosmic-dragon", "The Cosmic Dragon", "🐉"]
+    ]
+  };
+  var BOSS_REWARDS = [150, 250, 350, 500, 700, 1000];
+  Object.keys(EXTRA_BOSSES).forEach(function (themeKey) {
+    BOSSES[themeKey] = EXTRA_BOSSES[themeKey].map(function (boss, index) {
+      return {
+        id: themeKey + "-" + boss[0],
+        name: boss[1],
+        glyph: boss[2],
+        level: (index + 1) * 5,
+        reward: BOSS_REWARDS[index]
+      };
+    });
+  });
+
+  var BOSS_ART = {
+    neon: {
+      "ember-wyrm": {
+        base: "assets/bosses/ember-wyrm.jpeg",
+        damaged1: "assets/bosses/ember-wyrm-damaged1.webp",
+        damaged2: "assets/bosses/ember-wyrm-damaged2.webp",
+        damaged3: "assets/bosses/ember-wyrm-damaged3.webp",
+        damaged4: "assets/bosses/ember-wyrm-damaged4.webp",
+        damaged5: "assets/bosses/ember-wyrm-damaged5.webp",
+        damaged6: "assets/bosses/ember-wyrm-damaged6.webp",
+        damaged7: "assets/bosses/ember-wyrm-damaged7.webp"
+      },
+      "thorn-queen": {
+        base: "assets/bosses/thorn-queen.jpeg",
+        damaged1: "assets/bosses/thorn-queen-damaged1.webp",
+        damaged2: "assets/bosses/thorn-queen-damaged2.webp"
+      },
+      "stone-colossus": {
+        base: "assets/bosses/stone-colossus.jpeg",
+        damaged1: "assets/bosses/stone-colossus-damaged1.webp",
+        damaged2: "assets/bosses/stone-colossus-damaged2.webp"
+      },
+      "storm-herald": {
+        base: "assets/bosses/storm-herald.jpeg",
+        damaged1: "assets/bosses/storm-herald-damaged1.webp",
+        damaged2: "assets/bosses/storm-herald-damaged2.webp"
+      },
+      "void-keeper": {
+        base: "assets/bosses/void-keeper.jpeg",
+        damaged1: "assets/bosses/void-keeper-damaged1.webp",
+        damaged2: "assets/bosses/void-keeper-damaged2.webp"
+      },
+      "crown-dragon": {
+        base: "assets/bosses/crown-dragon.jpeg",
+        damaged1: "assets/bosses/crown-dragon-damaged1.webp",
+        damaged2: "assets/bosses/crown-dragon-damaged2.webp"
+      }
+    }
+  };
+
+  var ACHIEVEMENTS = [
+    { id: "first-spin", name: "First Footsteps", desc: "Play your first spin.", icon: "👣", test: function (s) { return s.spins >= 1; } },
+    { id: "lucky-break", name: "Lucky Break", desc: "Land your first winning spin.", icon: "🍀", test: function (s) { return s.wins >= 1; } },
+    { id: "wild-caller", name: "Wild Caller", desc: "Trigger a bonus round.", icon: "✨", test: function (s) { return s.features >= 1; } },
+    { id: "relic-seeker", name: "Relic Seeker", desc: "Finish a side quest.", icon: "🔮", test: function (s) { return s.sideGames >= 1; } },
+    { id: "gate-breaker", name: "Gate Breaker", desc: "Defeat your first boss.", icon: "⚔️", test: function (s) { return s.bosses >= 1; } },
+    { id: "jackpot-legend", name: "Jackpot Legend", desc: "Hit a jackpot.", icon: "🏆", test: function (s) { return s.jackpots >= 1; } },
+    { id: "reel-veteran", name: "Reel Veteran", desc: "Play 100 spins.", icon: "🎖️", test: function (s) { return s.spins >= 100; } }
+  ];
+
+  function newAdventure() {
+    return {
+      spins: 0,
+      wins: 0,
+      features: 0,
+      sideGames: 0,
+      bosses: 0,
+      jackpots: 0,
+      questIndex: 0,
+      achievements: []
+    };
+  }
+
+  function newCabinetProgress() {
+    return { level: 1, xp: 0, defeatedBosses: [], activeBoss: null };
+  }
+
   var state = {
-    balance: START_BALANCE,
-    bet: 1,
+    balance: START_BALANCE_CENTS,
+    bet: BET_MIN_CENTS,
     level: 1,
     xp: 0,
+    cabinetProgress: {},
     lineCount: 0,
     theme: M.DEFAULT_THEME,
     grid: null,
@@ -26,7 +214,8 @@
     auto: false,
     autoTimer: null,
     relayout: false,
-    pendingRebuild: false
+    pendingRebuild: false,
+    adventure: newAdventure()
   };
 
   var el = {
@@ -36,15 +225,22 @@
     linelegend: document.getElementById("linelegend"),
     marquee: document.getElementById("marquee"),
     balance: document.getElementById("balance"),
+    balanceAmount: document.getElementById("balance-amount"),
+    controlsBalanceAmount: document.getElementById("controls-balance-amount"),
+    controlsLevel: document.getElementById("controls-level"),
+    overlayBalance: document.getElementById("overlay-balance"),
+    overlayLevel: document.getElementById("overlay-level"),
     bet: document.getElementById("bet"),
     betTotal: document.getElementById("bet-total"),
     betUp: document.getElementById("bet-up"),
     betDown: document.getElementById("bet-down"),
+    betMaxButton: document.getElementById("bet-max"),
     spin: document.getElementById("spin"),
     auto: document.getElementById("auto"),
     autoCount: document.getElementById("auto-count"),
     sound: document.getElementById("sound"),
     help: document.getElementById("help"),
+    paytableClose: document.getElementById("close-paytable"),
     reset: document.getElementById("reset"),
     linesSeg: document.getElementById("lines-seg"),
     paytable: document.getElementById("paytable"),
@@ -59,7 +255,35 @@
     features: document.getElementById("features"),
     progressReset: document.getElementById("progress-reset"),
     toast: document.getElementById("toast"),
+    questChapter: document.getElementById("quest-chapter"),
+    questTitle: document.getElementById("questbook-title"),
+    questCopy: document.getElementById("quest-copy"),
+    questCounter: document.getElementById("quest-counter"),
+    questBar: document.querySelector(".questbar"),
+    questFill: document.getElementById("quest-fill"),
+    bossStatus: document.getElementById("boss-status"),
+    bossName: document.getElementById("boss-name"),
+    bossDetail: document.getElementById("boss-detail"),
+    bossMark: document.getElementById("boss-mark"),
+    bossGlyph: document.getElementById("boss-glyph"),
+    bossImage: document.getElementById("boss-image"),
+    bossBar: document.getElementById("bossbar"),
+    bossFill: document.getElementById("boss-fill"),
+    bossHp: document.getElementById("boss-hp"),
+    bossAction: document.getElementById("boss-action"),
+    bossPrompt: document.getElementById("boss-prompt"),
+    bossPromptGlyph: document.getElementById("boss-prompt-glyph"),
+    bossPromptGate: document.getElementById("boss-prompt-gate"),
+    bossPromptTitle: document.getElementById("boss-prompt-title"),
+    bossPromptFight: document.getElementById("boss-prompt-fight"),
+    bossPromptLater: document.getElementById("boss-prompt-later"),
+    memoryGame: document.getElementById("memory-game"),
+    dashGame: document.getElementById("dash-game"),
+    achievementCount: document.getElementById("achievement-count"),
+    achievementList: document.getElementById("achievement-list"),
     cabinet: document.querySelector(".cabinet"),
+    bossBackdropGlyph: document.getElementById("boss-backdrop-glyph"),
+    bossBackdropImage: document.getElementById("boss-backdrop-image"),
     machine: document.querySelector(".machine"),
     logo: document.getElementById("logo"),
     cabinets: document.getElementById("cabinets")
@@ -67,11 +291,16 @@
 
   var reelEls = [];
   var toastTimer = null;
+  var pendingBossPrompt = null;
 
   /* ---------- cabinet ---------- */
 
   function theme() {
     return M.theme(state.theme);
+  }
+
+  function cabinetJourney() {
+    return state.cabinetProgress[state.theme];
   }
 
   /* Palettes live in the model, so switching cabinets is one pass over the css variables
@@ -115,9 +344,12 @@
   function renderCabinets() {
     Array.prototype.forEach.call(el.cabinets.children, function (btn) {
       var on = btn.dataset.cabinet === state.theme;
+      var progress = on ? { level: state.level } : state.cabinetProgress[btn.dataset.cabinet] || { level: 1 };
+      var tag = btn.querySelector(".cabinetbtn__tag");
       btn.classList.toggle("is-on", on);
       btn.setAttribute("aria-pressed", String(on));
       btn.disabled = state.spinning || window.MiniGames.isOpen();
+      tag.textContent = "LV " + progress.level + " · " + M.theme(btn.dataset.cabinet).tagline;
     });
   }
 
@@ -125,7 +357,16 @@
     var next = M.themeKey(key);
     if (next === state.theme) return;
     stopAuto();
+    var currentProgress = cabinetJourney();
+    currentProgress.level = state.level;
+    currentProgress.xp = state.xp;
     state.theme = next;
+    var progress = state.cabinetProgress[next] || newCabinetProgress();
+    state.cabinetProgress[next] = progress;
+    state.level = progress.level;
+    state.xp = progress.xp;
+    state.bet = Math.min(state.bet, betMax());
+    clampLineCount();
     state.pendingRebuild = false;
     poolCache = { theme: "", level: 0, pool: null };
     applyPalette(next);
@@ -184,18 +425,16 @@
     var n = size();
     var gap = n >= 8 ? 3 : n >= 5 ? 4 : 5;
     var avail = el.grid.clientWidth || 320;
-    var cell = Math.floor((avail - gap * (n - 1)) / n);
-    var maxHeight = Math.max(240, Math.min(520, window.innerHeight * 0.62));
-    cell = Math.min(cell, Math.floor(maxHeight / n));
-    cell = Math.max(18, Math.min(44, cell));
+    var cellWidth = Math.floor((avail - gap * (n - 1)) / n);
+    var boardHeight = el.grid.clientHeight || Math.floor(window.innerHeight * 0.5);
+    var row = Math.max(14, Math.floor(boardHeight / n));
+    var symbolSize = Math.max(12, Math.min(96, Math.round(Math.min(cellWidth, row) * 0.58)));
 
     setVar("--gap", gap + "px");
-    setVar("--cell", cell + "px");
-    setVar("--row", cell + "px");
-    setVar("--sym-size", Math.round(cell * 0.58) + "px");
+    setVar("--row", row + "px");
+    setVar("--sym-size", symbolSize + "px");
     setVar("--n", String(n));
-    /* Fixed square columns, centred, so cells stay square at any board size. */
-    el.reels.style.gridTemplateColumns = "repeat(" + n + ", " + cell + "px)";
+    el.reels.style.gridTemplateColumns = "repeat(" + n + ", minmax(0, 1fr))";
   }
 
   function stripLength() {
@@ -223,6 +462,10 @@
     symbols.forEach(function (sym) {
       var node = document.createElement("div");
       node.className = "symbol";
+      if (sym.feature === "column") {
+        node.classList.add("is-column");
+        node.setAttribute("aria-hidden", "true");
+      }
       node.textContent = sym.glyph;
       strip.appendChild(node);
     });
@@ -259,7 +502,23 @@
 
   function renderRest(columns) {
     state.grid = columns;
-    reelEls.forEach(function (reel, i) { restStrip(reel, columns[i]); });
+    reelEls.forEach(function (reel, i) {
+      restStrip(reel, columns[i]);
+      var hasColumnBanner = columns[i].length === columns.length &&
+        columns[i].every(function (symbol) { return symbol.feature === "column"; });
+      reel.classList.toggle("is-column-wild", hasColumnBanner);
+      var banner = reel.querySelector(".column-banner");
+      if (hasColumnBanner && !banner) {
+        banner = document.createElement("div");
+        banner.className = "column-banner";
+        banner.setAttribute("role", "img");
+        banner.setAttribute("aria-label", columns[i][0].name);
+        banner.textContent = columns[i][0].glyph;
+        reel.appendChild(banner);
+      } else if (!hasColumnBanner && banner) {
+        banner.remove();
+      }
+    });
     clearWins();
     hidePaylines();
     setLegend([]);
@@ -282,7 +541,7 @@
     if (state.spinning || window.MiniGames.isOpen()) return;
     var cost = totalBet();
     if (state.balance < cost) {
-      setMarquee("Not enough credits — reset to play again", "");
+      setMarquee("Balance too low — press reset", "");
       return;
     }
 
@@ -300,7 +559,10 @@
     renderBalance();
     window.Sfx.click();
 
-    var columns = M.randomColumns(size(), pool());
+    var columnWild = M.wildsAt(state.level, state.theme).filter(function (wild) {
+      return wild.feature === "column";
+    })[0];
+    var columns = M.randomColumns(size(), pool(), undefined, columnWild);
     var ms = spinMs();
     var lag = stagger();
 
@@ -333,10 +595,13 @@
     state.grid = columns;
     if (state.relayout) { state.relayout = false; layout(); renderRest(columns); }
 
-    var result = M.evaluate(columns, lines(), state.level, state.bet, undefined, state.theme);
     var kind = M.featureTrigger(columns);
+    if (kind === "column") renderRest(columns);
+    var column = kind === "column" ? M.columnIndex(columns) : -1;
+    var result = M.evaluate(columns, lines(), state.level, state.bet, undefined, state.theme);
     var won = result.total;
     var litCells = result.cells;
+    var jackpot = won > 0 && won >= totalBet() * 20;
 
     if (won > 0) {
       state.balance += won;
@@ -347,42 +612,66 @@
         return { line: w.lineIndex, count: w.count, amount: w.amount };
       }));
 
-      var jackpot = won >= totalBet() * 20;
-      setMarquee(jackpot ? "★ JACKPOT " + won + " ★" : "WIN " + won,
+      setMarquee(jackpot ? "★ JACKPOT " + M.formatCurrency(won) + " ★" : "WIN " + M.formatCurrency(won),
         jackpot ? "is-jackpot" : "is-win");
       el.cabinet.classList.add("celebrate");
       window.setTimeout(function () { el.cabinet.classList.remove("celebrate"); }, 1400);
       if (jackpot) window.Sfx.jackpot();
-      else { window.Sfx.win(won); window.Sfx.coin(); }
+      else { window.Sfx.win(won / M.CENTS_PER_DOLLAR); window.Sfx.coin(); }
     } else {
-      setMarquee(state.balance < totalBet() ? "Out of credits — press reset" : "No win this spin", "");
+      setMarquee(state.balance < totalBet() ? "Balance too low — press reset" : "No win this spin", "");
+    }
+
+    state.adventure.spins++;
+    if (won > 0) state.adventure.wins++;
+    if (kind) state.adventure.features++;
+    if (jackpot) state.adventure.jackpots++;
+
+    var bossHit = damageBoss(won, totalBet());
+    if (bossHit) {
+      if (bossHit.defeated) {
+        state.balance += bossHit.boss.reward;
+        renderBalance(true);
+        setMarquee("BOSS DEFEATED · +" + M.formatCurrency(bossHit.boss.reward), "is-jackpot");
+      } else if (won > 0) {
+        setMarquee("BOSS HIT · " + bossHit.damage + " damage", "is-win");
+      }
     }
 
     var xp = Math.max(1, Math.round(totalBet())) + Math.floor(won / 2);
+    if (bossHit && bossHit.defeated) xp += 60;
     awardXp(xp);
+    advanceQuest();
+    checkAchievements();
+    renderQuest();
 
     save();
-    if (kind) runFeature(kind, won > 0);
-    else if (state.auto) scheduleAuto();
+    if (kind) runFeature(kind, won > 0, column);
+    if (showPendingBossPrompt()) return;
+    if (!kind && state.auto) scheduleAuto();
   }
 
-  function runFeature(kind, hadWin) {
+  function runFeature(kind, hadWin, column) {
     var cost = totalBet();
     setMarquee(theme().announce[kind] || "Bonus round!", "is-feature");
 
-    window.MiniGames[kind]({ base: cost, level: state.level }).then(function (res) {
+    var options = { base: cost, level: state.level };
+    if (kind === "column") options.column = column;
+    window.MiniGames[kind](options).then(function (res) {
       var amount = res.amount || 0;
       if (amount > 0) {
         state.balance += amount;
         renderBalance(true);
       }
       awardXp(Math.max(2, Math.round(cost * 0.5)));
+      renderQuest();
       save();
       if (amount > 0) {
-        setMarquee((hadWin ? "WIN + " : "") + kind.toUpperCase() + " " + amount, "is-win");
+        setMarquee((hadWin ? "WIN · " : "") + kind.toUpperCase() + " " + M.formatCurrency(amount), "is-win");
       } else if (!hadWin) {
         setMarquee("No win this spin", "");
       }
+      if (showPendingBossPrompt()) return;
       if (state.auto) scheduleAuto();
     });
   }
@@ -390,13 +679,22 @@
   /* ---------- progress ---------- */
 
   function awardXp(amount) {
+    var gate = nextBoss();
+    if (gate && state.level >= gate.level) {
+      state.xp = 0;
+      renderProgress();
+      return;
+    }
+
     state.xp += amount;
     var gained = 0;
-    while (state.level < M.LEVEL_MAX && state.xp >= M.xpNeeded(state.level)) {
+    while (state.level < M.LEVEL_MAX && (!gate || state.level < gate.level) &&
+        state.xp >= M.xpNeeded(state.level)) {
       state.xp -= M.xpNeeded(state.level);
       state.level++;
       gained++;
     }
+    if (gate && state.level >= gate.level) state.xp = 0;
     if (state.level >= M.LEVEL_MAX) state.xp = Math.min(state.xp, M.xpNeeded(M.LEVEL_MAX));
     if (gained) onLevelUp(gained);
     renderProgress();
@@ -422,12 +720,287 @@
     buildLineSeg();
     buildPaytable();
     renderProgress();
+    var gate = nextBoss();
+    if (gate && state.level >= gate.level) {
+      pendingBossPrompt = gate;
+      stopAuto();
+    }
+  }
+
+  function showPendingBossPrompt() {
+    if (!pendingBossPrompt || state.spinning || window.MiniGames.isOpen() || el.bossPrompt.open) return false;
+    var gate = nextBoss();
+    if (!gate || gate.id !== pendingBossPrompt.id || state.level < gate.level) {
+      pendingBossPrompt = null;
+      return false;
+    }
+    el.bossPromptGlyph.textContent = gate.glyph;
+    el.bossPromptGate.textContent = "BOSS GATE · LV " + gate.level;
+    el.bossPromptTitle.textContent = gate.name;
+    pendingBossPrompt = null;
+    el.bossPrompt.showModal();
+    el.bossPromptFight.focus();
+    return true;
   }
 
   function applyPendingGrid() {
     if (!state.pendingRebuild) return;
     state.pendingRebuild = false;
     buildReels(M.randomColumns(size(), pool()));
+  }
+
+  function questProgress(quest) {
+    return Math.min(quest.goal, state.adventure[quest.stat] || 0);
+  }
+
+  function bossesFor(themeKey) {
+    return BOSSES[themeKey] || BOSSES[M.DEFAULT_THEME];
+  }
+
+  function bossArtPath(themeKey, bossId, damageState, hp) {
+    var cabinetArt = BOSS_ART[themeKey];
+    var art = cabinetArt && cabinetArt[bossId];
+    if (!art) return "";
+    if (damageState === 0) return art.base;
+    var stageCount = 0;
+    while (art["damaged" + (stageCount + 1)]) stageCount++;
+    if (stageCount > 2) {
+      var stage = Math.min(stageCount, Math.ceil((100 - hp) * stageCount / 100));
+      return art["damaged" + stage] || art["damaged" + stageCount];
+    }
+    if (damageState >= 3) return art.damaged2;
+    return damageState > 0 ? art.damaged1 : art.base;
+  }
+
+  function bossFromSavedId(themeKey, id) {
+    var bosses = bossesFor(themeKey);
+    var boss = bosses.find(function (item) { return item.id === id; });
+    if (boss) return boss;
+    var legacyLevel = LEGACY_BOSS_LEVELS[id];
+    return legacyLevel
+      ? bosses.find(function (item) { return item.level === legacyLevel; }) || null
+      : null;
+  }
+
+  function nextBossFor(progress, themeKey) {
+    var defeatedBosses = progress.defeatedBosses;
+    var bosses = bossesFor(themeKey);
+    for (var i = 0; i < bosses.length; i++) {
+      if (defeatedBosses.indexOf(bosses[i].id) === -1) return bosses[i];
+    }
+    return null;
+  }
+
+  function nextBoss() {
+    return nextBossFor(cabinetJourney(), state.theme);
+  }
+
+  function clampProgressToBossGate(progress, themeKey) {
+    var boss = nextBossFor(progress, themeKey);
+    if (boss && progress.level > boss.level) {
+      progress.level = boss.level;
+      progress.xp = 0;
+    }
+  }
+
+  function renderQuest() {
+    var quest = QUESTS[state.adventure.questIndex];
+    if (quest) {
+      var progress = questProgress(quest);
+      var pct = Math.round(progress / quest.goal * 100);
+      el.questChapter.textContent = quest.chapter;
+      el.questTitle.textContent = quest.title;
+      el.questCopy.textContent = quest.copy;
+      el.questCounter.textContent = progress + " / " + quest.goal;
+      el.questFill.style.width = pct + "%";
+      el.questBar.setAttribute("aria-valuenow", String(pct));
+    } else {
+      el.questChapter.textContent = "EPILOGUE · THE LEGEND CONTINUES";
+      el.questTitle.textContent = "A Name Among the Stars";
+      el.questCopy.textContent = "The road is yours. Hunt achievements, challenge every boss, and master each cabinet.";
+      el.questCounter.textContent = "COMPLETE";
+      el.questFill.style.width = "100%";
+      el.questBar.setAttribute("aria-valuenow", "100");
+    }
+
+    var active = cabinetJourney().activeBoss;
+    var activeBoss = active && bossesFor(state.theme).find(function (boss) { return boss.id === active.id; });
+    var boss = activeBoss || nextBoss();
+    el.cabinet.classList.toggle("is-boss-fight", Boolean(activeBoss));
+    if (boss) {
+      var defeated = cabinetJourney().defeatedBosses.indexOf(boss.id) !== -1;
+      var unlocked = state.level >= boss.level;
+      el.bossName.textContent = boss.name;
+      el.bossStatus.textContent = activeBoss ? "BOSS ENCOUNTER" : defeated ? "GATE CLEARED" : "BOSS GATE · LV " + boss.level;
+      el.bossDetail.textContent = activeBoss
+        ? "Your next winning spin strikes the boss. Leveling is paused at this gate."
+        : defeated ? "This gatekeeper has fallen." : unlocked ? "Defeat this boss to continue leveling."
+          : "Reach level " + boss.level + " to challenge this gatekeeper.";
+      el.bossBar.hidden = !activeBoss;
+      var damageState = 0;
+      if (activeBoss) {
+        var hp = Math.max(0, active.hp);
+        damageState = hp <= 33 ? 3 : hp <= 66 ? 2 : hp < 100 ? 1 : 0;
+        el.bossFill.style.width = hp + "%";
+        el.bossHp.textContent = hp + " / 100 HP";
+      }
+      var artPath = bossArtPath(state.theme, boss.id, damageState, activeBoss ? hp : 100);
+      var hasBossArt = Boolean(artPath);
+      el.bossImage.hidden = !hasBossArt;
+      el.bossBackdropImage.hidden = !hasBossArt;
+      el.bossGlyph.hidden = hasBossArt;
+      el.bossBackdropGlyph.hidden = hasBossArt;
+      el.bossGlyph.textContent = boss.glyph;
+      el.bossBackdropGlyph.textContent = boss.glyph;
+      if (hasBossArt) {
+        el.bossImage.src = artPath;
+        el.bossBackdropImage.src = artPath;
+      }
+      el.bossMark.dataset.damage = String(damageState);
+      el.bossAction.textContent = activeBoss ? "Retreat" : unlocked ? "Fight" : "Locked";
+      el.bossAction.disabled = state.spinning || window.MiniGames.isOpen() || (!activeBoss && !unlocked);
+    } else {
+      el.bossGlyph.textContent = "🏆";
+      el.bossBackdropGlyph.textContent = "🏆";
+      el.bossGlyph.hidden = false;
+      el.bossBackdropGlyph.hidden = false;
+      el.bossImage.hidden = true;
+      el.bossBackdropImage.hidden = true;
+      el.bossMark.dataset.damage = "0";
+      el.bossName.textContent = "All gates cleared";
+      el.bossStatus.textContent = "BOSS SLAYER";
+      el.bossDetail.textContent = "Every gatekeeper has fallen. Your legend is complete.";
+      el.bossBar.hidden = true;
+      el.bossAction.textContent = "Victorious";
+      el.bossAction.disabled = true;
+    }
+
+    el.memoryGame.disabled = state.level < 3 || state.spinning || window.MiniGames.isOpen() ||
+      state.balance < totalBet();
+    el.dashGame.disabled = state.level < 8 || state.spinning || window.MiniGames.isOpen() ||
+      state.balance < totalBet();
+    el.memoryGame.title = state.level < 3 ? "Unlocks at level 3" : "Wager " + M.formatCurrency(totalBet());
+    el.dashGame.title = state.level < 8 ? "Unlocks at level 8" : "Wager " + M.formatCurrency(totalBet());
+
+    el.achievementList.innerHTML = "";
+    ACHIEVEMENTS.forEach(function (achievement) {
+      var earned = state.adventure.achievements.indexOf(achievement.id) !== -1;
+      var item = document.createElement("li");
+      item.className = "achievement" + (earned ? " is-earned" : "");
+      var icon = document.createElement("span");
+      icon.className = "achievement__icon";
+      icon.textContent = earned ? achievement.icon : "🔒";
+      var copy = document.createElement("span");
+      var name = document.createElement("strong");
+      name.className = "achievement__name";
+      name.textContent = achievement.name;
+      var desc = document.createElement("span");
+      desc.className = "achievement__desc";
+      desc.textContent = achievement.desc;
+      copy.appendChild(name);
+      copy.appendChild(desc);
+      item.appendChild(icon);
+      item.appendChild(copy);
+      el.achievementList.appendChild(item);
+    });
+    el.achievementCount.textContent = state.adventure.achievements.length + " / " + ACHIEVEMENTS.length;
+  }
+
+  function damageBoss(won, cost) {
+    var journey = cabinetJourney();
+    var active = journey.activeBoss;
+    if (!active || won <= 0) return null;
+    var boss = bossesFor(state.theme).find(function (item) { return item.id === active.id; });
+    if (!boss) {
+      journey.activeBoss = null;
+      return null;
+    }
+
+    var damage = Math.min(35, Math.max(8, Math.floor(won / cost * 12)));
+    active.hp = Math.max(0, active.hp - damage);
+    if (active.hp > 0) return { boss: boss, damage: damage, defeated: false };
+
+    journey.defeatedBosses.push(boss.id);
+    state.adventure.bosses++;
+    journey.activeBoss = null;
+    return { boss: boss, damage: damage, defeated: true };
+  }
+
+  function toggleBoss() {
+    var journey = cabinetJourney();
+    if (journey.activeBoss) {
+      journey.activeBoss = null;
+      renderQuest();
+      save();
+      setMarquee("You left the boss gate", "");
+      return;
+    }
+    var boss = nextBoss();
+    if (!boss || state.level < boss.level) return;
+    journey.activeBoss = { id: boss.id, hp: 100 };
+    renderQuest();
+    save();
+    setMarquee(boss.name + " blocks the way — win spins to strike!", "is-feature");
+    window.Sfx.feature();
+  }
+
+  function advanceQuest() {
+    var completed = 0;
+    while (state.adventure.questIndex < QUESTS.length) {
+      var quest = QUESTS[state.adventure.questIndex];
+      if ((state.adventure[quest.stat] || 0) < quest.goal) break;
+      state.adventure.questIndex++;
+      completed++;
+    }
+    if (completed) {
+      awardXp(completed * 30);
+      showToast(completed > 1 ? completed + " quest chapters complete · +" + completed * 30 + " XP"
+        : "Quest complete · +" + completed * 30 + " XP");
+      renderQuest();
+    }
+  }
+
+  function checkAchievements() {
+    var unlocked = [];
+    ACHIEVEMENTS.forEach(function (achievement) {
+      if (achievement.test(state.adventure) &&
+          state.adventure.achievements.indexOf(achievement.id) === -1) {
+        state.adventure.achievements.push(achievement.id);
+        unlocked.push(achievement.name);
+      }
+    });
+    if (unlocked.length) {
+      showToast("Achievement unlocked · " + unlocked.join(", "));
+      renderQuest();
+    }
+  }
+
+  function playSideGame(kind, unlockLevel) {
+    if (state.spinning || window.MiniGames.isOpen() || state.level < unlockLevel) return;
+    var cost = totalBet();
+    if (state.balance < cost) {
+      setMarquee("Balance too low for this side quest", "");
+      return;
+    }
+    stopAuto();
+    state.balance -= cost;
+    renderBalance();
+    renderQuest();
+    window.Sfx.click();
+
+    window.MiniGames[kind]({ base: cost, level: state.level }).then(function (res) {
+      var amount = res.amount || 0;
+      state.adventure.sideGames++;
+      if (amount > 0) state.balance += amount;
+      renderBalance(amount > 0);
+      awardXp(10);
+      advanceQuest();
+      checkAchievements();
+      renderQuest();
+      save();
+      setMarquee(amount > 0 ? "SIDE QUEST · +" + M.formatCurrency(amount) : "SIDE QUEST · NO REWARD", amount > 0 ? "is-win" : "");
+      showPendingBossPrompt();
+    });
   }
 
   function clampLineCount() {
@@ -444,11 +1017,15 @@
     var needed = M.xpNeeded(state.level);
     var pct = state.level >= M.LEVEL_MAX ? 100 : Math.min(100, (state.xp / needed) * 100);
     el.level.textContent = String(state.level);
+    el.controlsLevel.textContent = String(state.level);
+    el.overlayLevel.textContent = String(state.level);
     el.gridSize.textContent = size() + " × " + size() + " grid";
     el.xpFill.style.width = pct.toFixed(1) + "%";
     el.xpText.textContent = state.level >= M.LEVEL_MAX
       ? "MAX LEVEL"
       : Math.floor(state.xp) + " / " + needed + " XP";
+    renderQuest();
+    renderCabinets();
   }
 
   function showToast(text) {
@@ -485,6 +1062,7 @@
   /* ---------- paytable ---------- */
 
   function wildEffect(w) {
+    if (w.feature === "column") return "fills an entire reel and opens " + theme().games.column.title;
     if (w.feature === "hunt") return "3 or more on the grid opens " + theme().games.hunt.title;
     if (w.feature === "mine") return "3 or more on the grid opens " + theme().games.mine.title;
     if (w.feature === "sticky") return "3 or more opens " + theme().games.sticky.title +
@@ -503,7 +1081,7 @@
 
     el.paytableNote.innerHTML =
       "Wins pay left to right on any active payline — every row, every column and both diagonals, " +
-      "for " + need + " in a row. Amounts are per line at bet 1; your bet multiplies them. " +
+      "for " + need + " in a row. Amounts are per line at a $0.01 bet; your bet multiplies them. " +
       "<span class=\"wildnote\">Wilds substitute</span> and x-wilds multiply the line win. " +
       "Longer runs pay more, and payouts scale down as the board grows to hold the odds steady.";
 
@@ -519,7 +1097,7 @@
       var val = document.createElement("span");
       val.className = "val";
       val.textContent = runs.map(function (count) {
-        return M.symbolPay(s, count, scale);
+        return M.formatCurrency(M.symbolPay(s, count, scale));
       }).join(" / ");
       li.appendChild(sym);
       li.appendChild(name);
@@ -625,7 +1203,7 @@
     entries.forEach(function (e) {
       var chip = document.createElement("span");
       chip.className = "linelegend__chip";
-      chip.textContent = "Line " + (e.line + 1) + " · " + e.count + "× · " + e.amount;
+      chip.textContent = "Line " + (e.line + 1) + " · " + e.count + "× · " + M.formatCurrency(e.amount);
       el.linelegend.appendChild(chip);
     });
   }
@@ -633,7 +1211,10 @@
   /* ---------- controls ---------- */
 
   function renderBalance(bump) {
-    el.balance.textContent = String(state.balance);
+    var formatted = M.formatCurrency(state.balance);
+    el.balanceAmount.textContent = formatted;
+    el.controlsBalanceAmount.textContent = formatted;
+    el.overlayBalance.textContent = formatted;
     el.balance.classList.toggle("is-low", state.balance < totalBet());
     if (bump) {
       el.balance.classList.add("is-bump");
@@ -654,10 +1235,11 @@
   }
 
   function renderBet() {
-    el.bet.textContent = String(state.bet);
-    el.betTotal.textContent = totalBet() + " total";
+    el.bet.textContent = M.formatCurrency(state.bet);
+    el.betTotal.textContent = M.formatCurrency(totalBet()) + " total";
     el.betUp.disabled = state.bet >= betMax() || state.spinning;
-    el.betDown.disabled = state.bet <= BET_MIN || state.spinning;
+    el.betDown.disabled = state.bet <= BET_MIN_CENTS || state.spinning;
+    el.betMaxButton.disabled = state.bet === betMax() || state.spinning;
     Array.prototype.forEach.call(el.linesSeg.children, function (btn) {
       btn.disabled = state.spinning;
       btn.classList.toggle("is-on", Number(btn.dataset.lines) === state.lineCount);
@@ -680,7 +1262,7 @@
   }
 
   function setBet(next) {
-    var v = Math.max(BET_MIN, Math.min(betMax(), next));
+    var v = Math.max(BET_MIN_CENTS, Math.min(betMax(), next));
     if (v === state.bet) return;
     state.bet = v;
     renderBet();
@@ -707,7 +1289,7 @@
       if (!state.auto) return;
       if (state.balance < totalBet()) {
         stopAuto();
-        setMarquee("Out of credits — auto stopped", "");
+        setMarquee("Auto stopped — balance too low", "");
         return;
       }
       startSpin();
@@ -734,15 +1316,105 @@
 
   function save() {
     try {
+      var cabinetProgress = Object.assign({}, state.cabinetProgress);
+      cabinetProgress[state.theme] = Object.assign({}, cabinetJourney(), {
+        level: state.level,
+        xp: state.xp
+      });
       localStorage.setItem(STORE_KEY, JSON.stringify({
         balance: state.balance,
         bet: state.bet,
         level: state.level,
         xp: state.xp,
         lineCount: state.lineCount,
-        theme: state.theme
+        theme: state.theme,
+        cabinetProgress: cabinetProgress,
+        adventure: state.adventure
       }));
     } catch (e) {}
+  }
+
+  function validBosses(list, themeKey) {
+    if (!Array.isArray(list)) return [];
+    var valid = [];
+    list.forEach(function (id) {
+      var boss = typeof id === "string" && bossFromSavedId(themeKey, id);
+      if (boss && valid.indexOf(boss.id) === -1) valid.push(boss.id);
+    });
+    return valid;
+  }
+
+  function validActiveBoss(active, defeatedBosses, themeKey) {
+    if (!active || typeof active.id !== "string" ||
+        typeof active.hp !== "number" || !isFinite(active.hp)) return null;
+    var boss = bossFromSavedId(themeKey, active.id);
+    var hp = Math.floor(active.hp);
+    if (!boss || hp <= 0 || hp > 100 || defeatedBosses.indexOf(boss.id) !== -1) return null;
+    return { id: boss.id, hp: hp };
+  }
+
+  function loadCabinetEntry(saved, defaultLevel, defaultXp, themeKey) {
+    var entry = newCabinetProgress();
+    entry.level = saved && typeof saved.level === "number" && isFinite(saved.level)
+      ? M.clampLevel(saved.level) : defaultLevel;
+    entry.xp = saved && typeof saved.xp === "number" && isFinite(saved.xp) && saved.xp >= 0
+      ? Math.floor(saved.xp) : defaultXp;
+    entry.defeatedBosses = validBosses(saved && saved.defeatedBosses, themeKey);
+    entry.activeBoss = validActiveBoss(saved && saved.activeBoss, entry.defeatedBosses, themeKey);
+    return entry;
+  }
+
+  function loadCabinetProgress(data, activeTheme, legacyLevel, legacyXp, legacyAdventure) {
+    var progress = {};
+    M.themes().forEach(function (t) {
+      progress[t.key] = newCabinetProgress();
+    });
+
+    if (data && typeof data === "object" && !Array.isArray(data)) {
+      M.themes().forEach(function (t) {
+        var saved = data[t.key];
+        if (!saved || typeof saved !== "object") return;
+        progress[t.key] = loadCabinetEntry(saved, 1, 0, t.key);
+      });
+    } else {
+      progress[activeTheme] = loadCabinetEntry(null, legacyLevel, legacyXp, activeTheme);
+    }
+
+    var activeSave = data && data[activeTheme];
+    if (!activeSave || !Array.isArray(activeSave.defeatedBosses)) {
+      progress[activeTheme].defeatedBosses = validBosses(
+        legacyAdventure && legacyAdventure.defeatedBosses, activeTheme);
+    }
+    if (!activeSave || !Object.prototype.hasOwnProperty.call(activeSave, "activeBoss")) {
+      progress[activeTheme].activeBoss = validActiveBoss(
+        legacyAdventure && legacyAdventure.activeBoss,
+        progress[activeTheme].defeatedBosses,
+        activeTheme
+      );
+    }
+    M.themes().forEach(function (t) {
+      clampProgressToBossGate(progress[t.key], t.key);
+    });
+    return progress;
+  }
+
+  function loadAdventure(data) {
+    var adventure = newAdventure();
+    if (!data || typeof data !== "object") return adventure;
+    ["spins", "wins", "features", "sideGames", "bosses", "jackpots"].forEach(function (key) {
+      if (typeof data[key] === "number" && isFinite(data[key]) && data[key] >= 0) {
+        adventure[key] = Math.floor(data[key]);
+      }
+    });
+    if (typeof data.questIndex === "number" && isFinite(data.questIndex)) {
+      adventure.questIndex = Math.max(0, Math.min(QUESTS.length, Math.floor(data.questIndex)));
+    }
+    if (Array.isArray(data.achievements)) {
+      adventure.achievements = data.achievements.filter(function (id) {
+        return ACHIEVEMENTS.some(function (item) { return item.id === id; });
+      });
+    }
+    return adventure;
   }
 
   function load() {
@@ -751,33 +1423,48 @@
       if (raw) {
         var data = JSON.parse(raw);
         if (typeof data.balance === "number" && data.balance >= 0) state.balance = Math.floor(data.balance);
-        if (typeof data.bet === "number") state.bet = Math.max(BET_MIN, Math.min(betMax(), Math.floor(data.bet)));
-        if (typeof data.level === "number") state.level = M.clampLevel(data.level);
-        if (typeof data.xp === "number" && data.xp >= 0) state.xp = Math.floor(data.xp);
+        var legacyLevel = typeof data.level === "number" ? M.clampLevel(data.level) : 1;
+        var legacyXp = typeof data.xp === "number" && isFinite(data.xp) && data.xp >= 0
+          ? Math.floor(data.xp) : 0;
         if (typeof data.lineCount === "number") state.lineCount = data.lineCount;
         if (typeof data.theme === "string") state.theme = M.themeKey(data.theme);
+        state.cabinetProgress = loadCabinetProgress(
+          data.cabinetProgress, state.theme, legacyLevel, legacyXp, data.adventure);
+        state.level = state.cabinetProgress[state.theme].level;
+        state.xp = state.cabinetProgress[state.theme].xp;
+        if (typeof data.bet === "number") state.bet = Math.max(BET_MIN_CENTS, Math.min(betMax(), Math.floor(data.bet)));
+        state.adventure = loadAdventure(data.adventure);
       }
     } catch (e) {}
+    if (!Object.keys(state.cabinetProgress).length) {
+      state.cabinetProgress = loadCabinetProgress(null, state.theme, state.level, state.xp, null);
+    }
     clampLineCount();
   }
 
   function resetGame() {
     stopAuto();
-    state.balance = START_BALANCE;
-    state.bet = BET_MIN;
+    state.balance = START_BALANCE_CENTS;
+    state.bet = BET_MIN_CENTS;
     save();
     renderBalance();
     renderBet();
+    renderCabinets();
     clearWins();
     hidePaylines();
     setLegend([]);
-    setMarquee("Bank reset to " + START_BALANCE + " credits", "");
+    setMarquee("Bank reset to " + M.formatCurrency(START_BALANCE_CENTS), "");
   }
 
   function resetProgress() {
     stopAuto();
+    state.pendingRebuild = false;
     state.level = 1;
     state.xp = 0;
+    cabinetJourney().level = 1;
+    cabinetJourney().xp = 0;
+    cabinetJourney().defeatedBosses = [];
+    cabinetJourney().activeBoss = null;
     state.lineCount = 0;
     clampLineCount();
     buildReels(M.randomColumns(size(), pool()));
@@ -787,16 +1474,25 @@
     renderBet();
     renderBalance();
     save();
-    setMarquee("Back to level 1 — 3 × 3 grid", "");
-    showToast("Progress reset");
+    setMarquee("Level and boss progress reset", "");
+    showToast("Level and bosses reset");
   }
 
   /* ---------- events ---------- */
 
   function bind() {
+    function togglePaytable(e) {
+      var open = el.paytable.hasAttribute("hidden");
+      if (open) el.paytable.removeAttribute("hidden");
+      else el.paytable.setAttribute("hidden", "");
+      el.help.setAttribute("aria-pressed", String(open));
+      e.currentTarget.blur();
+    }
+
     el.spin.addEventListener("click", startSpin);
     el.betUp.addEventListener("click", function () { setBet(state.bet + 1); el.betUp.blur(); });
     el.betDown.addEventListener("click", function () { setBet(state.bet - 1); el.betDown.blur(); });
+    el.betMaxButton.addEventListener("click", function () { setBet(betMax()); el.betMaxButton.blur(); });
 
     el.cabinets.addEventListener("click", function (e) {
       var btn = e.target.closest("[data-cabinet]");
@@ -814,7 +1510,25 @@
 
     el.auto.addEventListener("click", function () { toggleAuto(); el.auto.blur(); });
     el.reset.addEventListener("click", function () { resetGame(); el.reset.blur(); });
+    el.balanceAmount.addEventListener("click", function () {
+      if (state.spinning || window.MiniGames.isOpen()) return;
+      balanceClickCount += 1;
+      if (balanceClickCount < 10) return;
+      balanceClickCount = 0;
+      state.balance += 100 * M.CENTS_PER_DOLLAR;
+      renderBalance(true);
+      save();
+      setMarquee("TEST CREDIT · +$100", "is-win");
+    });
     el.progressReset.addEventListener("click", function () { resetProgress(); el.progressReset.blur(); });
+    el.bossAction.addEventListener("click", function () { toggleBoss(); el.bossAction.blur(); });
+    el.bossPromptFight.addEventListener("click", function () {
+      el.bossPrompt.close();
+      toggleBoss();
+    });
+    el.bossPromptLater.addEventListener("click", function () { el.bossPrompt.close(); });
+    el.memoryGame.addEventListener("click", function () { playSideGame("memory", 3); });
+    el.dashGame.addEventListener("click", function () { playSideGame("dash", 8); });
 
     el.sound.addEventListener("click", function () {
       var on = el.sound.getAttribute("aria-pressed") !== "true";
@@ -825,16 +1539,15 @@
       el.sound.blur();
     });
 
-    el.help.addEventListener("click", function () {
-      var open = el.paytable.hasAttribute("hidden");
-      if (open) el.paytable.removeAttribute("hidden");
-      else el.paytable.setAttribute("hidden", "");
-      el.help.setAttribute("aria-pressed", String(open));
-      el.help.blur();
-    });
+    el.help.addEventListener("click", togglePaytable);
+    el.paytableClose.addEventListener("click", togglePaytable);
 
     document.addEventListener("keydown", function (e) {
       if (window.MiniGames.isOpen()) return;
+      var target = e.target;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) {
+        return;
+      }
       var active = document.activeElement;
       if (active && active.tagName === "BUTTON" && active !== el.spin &&
           (e.code === "Space" || e.code === "Enter")) return;
@@ -888,7 +1601,7 @@
     size: size,
     setTheme: setTheme,
     theme: theme,
-    grantXp: function (n) { awardXp(n); save(); }
+    grantXp: function (n) { awardXp(n); save(); showPendingBossPrompt(); }
   };
 
   if (document.readyState === "loading") {

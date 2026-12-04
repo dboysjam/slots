@@ -182,7 +182,9 @@ function featureStats(level, seed, theme) {
   seed = seed === undefined ? 4242 : seed;
   const size = M.gridSize(level);
   const pool = M.buildPool(level, theme);
-  const hunt = (M.HUNT_PRIZES.reduce((a, b) => a + b, 0) / 3) * M.HUNT_BASE;
+  const expectedHuntMatches = M.HUNT_EXPECTED_MATCHES * M.HUNT_CHOICES / 2;
+  const hunt = (M.HUNT_PRIZES.reduce((a, b) => a + b, 0) / M.HUNT_PRIZES.length) *
+    M.HUNT_BASE * M.HUNT_MATCH_SCALE * expectedHuntMatches;
   const mine = mineEv(M.mineCount(level));
   const hasSticky = M.wildsAt(level, theme).some(w => w.feature === 'sticky');
   const sticky = hasSticky ? stickyEv(level, 20000, seed, theme).ev : 0;
@@ -259,7 +261,7 @@ function featureEv(level, theme) {
 
 /* One bisection pass from a given seed divisor: bracket the crossing of the target RTP,
    then scan the bracket for whichever side of a rounding step lands closest.
-   Payouts round to whole credits, so line EV is a step function of the divisor and the
+   Payouts round to whole cents, so line EV is a step function of the divisor and the
    target often falls inside a step rather than on it. */
 function fitOnce(level, theme, feat, seed) {
   const table = M.divisorTable(theme);
