@@ -1,15 +1,19 @@
-const CACHE_NAME = "neon-reels-pwa-v2";
+const CACHE_NAME = "neon-reels-pwa-v8";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./css/style.css?v=20",
+  "./css/theme.css?v=1",
+  "./css/style.css?v=26",
   "./js/audio.js",
-  "./js/model.js?v=9",
+  "./js/model.js?v=10",
   "./js/minigames.js?v=8",
-  "./js/slots.js?v=21",
+  "./js/slots.js?v=22",
+  "./js/solitaire.js?v=2",
+  "./js/lucid-circuit.js?v=3",
+  "./js/reveal.js",
   "./js/pwa.js",
   "./assets/bosses/ember-wyrm.jpeg",
   "./assets/bosses/ember-wyrm-damaged1.webp",

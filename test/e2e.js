@@ -1188,21 +1188,21 @@ const ok = (label, cond, extra) => {
   ok('cabinet picker shows each level',
      (await page.locator('[data-cabinet="brickquest"] .cabinetbtn__tag').textContent()).includes('LV 1'));
 
-  /* Each cabinet must repaint the logo, the palette and the whole symbol table. */
+  /* Each cabinet is the one XENO theme at its own --tp-h, and repaints its symbol table. */
   const expected = {
-    brickquest: { logo: 'BRICKQUEST', accent: '#4cc9f0', low: '🧱', wild: 'Clover', boss: 'The Pixel Ogre' },
-    realmquest: { logo: 'REALMQUEST', accent: '#7bd389', low: '🛡️', wild: 'Windleaf', boss: 'The Ashen Lich' },
-    deepcurrent: { logo: 'DEEPCURRENT', accent: '#3be0cf', low: '🐚', wild: 'Surge Wild', boss: 'The Reef Warden' },
-    candycascade: { logo: 'CANDYCASCADE', accent: '#ff71c8', low: '🍭', wild: 'Sugar Wild', boss: 'The Gumdrop Golem' },
-    wildwood: { logo: 'WILDWOOD', accent: '#8ee35f', low: '🍃', wild: 'Canopy Call', boss: 'The Vine Stalker' },
-    corsaircove: { logo: 'CORSAIRCOVE', accent: '#48d2ca', low: '🪙', wild: 'Jolly Wild', boss: 'The Barnacle Buccaneer' },
-    sunscarab: { logo: 'SUNSCARAB', accent: '#f4c453', low: '🪲', wild: 'Sun Wild', boss: 'The Dune Sphinx' },
-    moonlitmidway: { logo: 'MOONLITMIDWAY', accent: '#d58bff', low: '🎟️', wild: 'Big Top Wild', boss: 'The Jinx Jester' },
-    clockworkcoast: { logo: 'CLOCKWORKCOAST', accent: '#e9ad55', low: '⚙️', wild: 'Gearshift Wild', boss: 'The Brass Basilisk' },
-    frostfall: { logo: 'FROSTFALL', accent: '#8be9ff', low: '❄️', wild: 'Frost Wild', boss: 'The Frost Wolf' },
-    skybound: { logo: 'SKYBOUND', accent: '#70d7ff', low: '🪶', wild: 'Cloud Wild', boss: 'The Cloud Raider' },
-    starvoyage: { logo: 'STARVOYAGE', accent: '#bd88ff', low: '🌟', wild: 'Cosmic Wild', boss: 'The Lunar Sentinel' },
-    turbodash: { logo: 'TURBODASH', accent: '#35a7ff', low: '👟', wild: 'Vortex', boss: 'The Track Phantom' }
+    brickquest: { logo: 'BRICKQUEST', hue: '205', low: '🧱', wild: 'Clover', boss: 'The Pixel Ogre' },
+    realmquest: { logo: 'REALMQUEST', hue: '108', low: '🛡️', wild: 'Windleaf', boss: 'The Ashen Lich' },
+    deepcurrent: { logo: 'DEEPCURRENT', hue: '225', low: '🐚', wild: 'Surge Wild', boss: 'The Reef Warden' },
+    candycascade: { logo: 'CANDYCASCADE', hue: '330', low: '🍭', wild: 'Sugar Wild', boss: 'The Gumdrop Golem' },
+    wildwood: { logo: 'WILDWOOD', hue: '88', low: '🍃', wild: 'Canopy Call', boss: 'The Vine Stalker' },
+    corsaircove: { logo: 'CORSAIRCOVE', hue: '172', low: '🪙', wild: 'Jolly Wild', boss: 'The Barnacle Buccaneer' },
+    sunscarab: { logo: 'SUNSCARAB', hue: '62', low: '🪲', wild: 'Sun Wild', boss: 'The Dune Sphinx' },
+    moonlitmidway: { logo: 'MOONLITMIDWAY', hue: '295', low: '🎟️', wild: 'Big Top Wild', boss: 'The Jinx Jester' },
+    clockworkcoast: { logo: 'CLOCKWORKCOAST', hue: '45', low: '⚙️', wild: 'Gearshift Wild', boss: 'The Brass Basilisk' },
+    frostfall: { logo: 'FROSTFALL', hue: '240', low: '❄️', wild: 'Frost Wild', boss: 'The Frost Wolf' },
+    skybound: { logo: 'SKYBOUND', hue: '188', low: '🪶', wild: 'Cloud Wild', boss: 'The Cloud Raider' },
+    starvoyage: { logo: 'STARVOYAGE', hue: '275', low: '🌟', wild: 'Cosmic Wild', boss: 'The Lunar Sentinel' },
+    turbodash: { logo: 'TURBODASH', hue: '28', low: '👟', wild: 'Vortex', boss: 'The Track Phantom' }
   };
 
   for (const [key, want] of Object.entries(expected)) {
@@ -1217,7 +1217,7 @@ const ok = (label, cond, extra) => {
         boss: document.getElementById('boss-name').textContent,
         logo: document.getElementById('logo').textContent,
         title: document.title,
-        accent: getComputedStyle(document.documentElement).getPropertyValue('--neon').trim(),
+        hue: getComputedStyle(document.documentElement).getPropertyValue('--tp-h').trim(),
         lowGlyph: t.symbols[0].glyph,
         lowName: t.symbols[0].name,
         paytableSyms: document.querySelectorAll('#paylist li').length,
@@ -1232,7 +1232,7 @@ const ok = (label, cond, extra) => {
     ok(`${key}: logo repainted`, seen.logo === want.logo, seen.logo);
     ok(`${key}: document title repainted`,
        seen.title.toLowerCase().startsWith(want.logo.slice(0, 4).toLowerCase()), seen.title);
-    ok(`${key}: palette applied`, seen.accent.toLowerCase() === want.accent, seen.accent);
+    ok(`${key}: re-hues the one theme`, seen.hue === want.hue, seen.hue + ' vs ' + want.hue);
     ok(`${key}: uses its own boss ladder`, seen.boss === want.boss, seen.boss);
     ok(`${key}: cabinet attribute set`, seen.cabinetAttr === key, seen.cabinetAttr);
     ok(`${key}: own symbol set`, seen.lowGlyph === want.low && seen.paytableFirst === want.low,
@@ -1355,6 +1355,318 @@ const ok = (label, cond, extra) => {
        immersive.gridBottom >= immersive.viewportHeight * 0.85,
        JSON.stringify(immersive));
   }
+
+  // ---- standalone solitaire variants ----
+  await page.evaluate(() => { document.getElementById('game-menu').open = true; });
+  await page.click('#solitaire-open');
+  ok('Solitaire opens from the game menu', await page.locator('#solitaire-dialog').isVisible());
+  const classic = await page.evaluate(() => ({
+    piles: document.querySelectorAll('#solitaire-board .solitaire-pile').length,
+    cards: document.querySelectorAll('#solitaire-board .solitaire-pile .solitaire-card').length,
+    faceUp: document.querySelectorAll('#solitaire-board .solitaire-pile .solitaire-card.is-face-up').length,
+    stock: Number(document.querySelector('[data-action="klondike-stock"]').dataset.count)
+  }));
+  ok('Classic deals seven piles, 28 tableau cards and a 24-card stock',
+    classic.piles === 7 && classic.cards === 28 && classic.faceUp === 7 && classic.stock === 24,
+    JSON.stringify(classic));
+  await page.click('#solitaire-board [data-action="klondike-stock"]');
+  ok('Classic draws from stock and supports undo',
+    await page.locator('#solitaire-board [data-action="klondike-stock"]').getAttribute('data-count') === '23' &&
+      await page.locator('#solitaire-undo').isEnabled(),
+    await page.locator('#solitaire-moves').innerText());
+  await page.click('#solitaire-undo');
+  ok('Classic undo restores the stock and move count',
+    await page.locator('#solitaire-board [data-action="klondike-stock"]').getAttribute('data-count') === '24' &&
+      (await page.locator('#solitaire-moves').innerText()) === 'Moves: 0');
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0;
+    document.getElementById('solitaire-new').click();
+    Math.random = random;
+  });
+  await page.click('#solitaire-board .solitaire-pile .solitaire-card[aria-label="Ace of spades"]');
+  await page.click('#solitaire-board [data-drop-foundation="spades"]');
+  ok('Classic moves an Ace to its matching foundation',
+    await page.locator('#solitaire-board [data-drop-foundation="spades"] .solitaire-card').getAttribute('aria-label') ===
+      'Ace of spades' && (await page.locator('#solitaire-moves').innerText()) === 'Moves: 1');
+  await page.click('#solitaire-undo');
+  ok('Classic undo reverses a foundation move',
+    await page.locator('#solitaire-board [data-drop-foundation="spades"] .solitaire-card').count() === 0 &&
+      (await page.locator('#solitaire-moves').innerText()) === 'Moves: 0');
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0;
+    document.getElementById('solitaire-new').click();
+    Math.random = random;
+  });
+  await page.click('#solitaire-board .solitaire-pile .solitaire-card[aria-label="Ace of spades"]');
+  await page.click('#solitaire-board [data-drop-foundation="spades"]');
+  const drawUntilWasteCard = async label => {
+    for (let draw = 0; draw < 24; draw++) {
+      await page.click('#solitaire-board [data-action="klondike-stock"]');
+      const wasteCard = page.locator('#solitaire-board .solitaire__slot[aria-label="Waste pile"] .solitaire-card');
+      if (await wasteCard.count() && await wasteCard.getAttribute('aria-label') === label) return true;
+    }
+    return false;
+  };
+  const foundTwoOfSpades = await drawUntilWasteCard('Two of spades');
+  if (foundTwoOfSpades) {
+    await page.click('#solitaire-board .solitaire__slot[aria-label="Waste pile"] .solitaire-card');
+    await page.click('#solitaire-board [data-drop-foundation="spades"] .solitaire-card');
+  }
+  ok('Classic stacks the Two of Spades onto its Ace foundation',
+    foundTwoOfSpades &&
+      await page.locator('#solitaire-board [data-drop-foundation="spades"] .solitaire-card')
+        .getAttribute('aria-label') === 'Two of spades');
+  const foundThreeOfSpades = foundTwoOfSpades && await drawUntilWasteCard('Three of spades');
+  if (foundThreeOfSpades) {
+    await page.click('#solitaire-board .solitaire__slot[aria-label="Waste pile"] .solitaire-card');
+    await page.click('#solitaire-board [data-drop-foundation="spades"] .solitaire-card');
+  }
+  ok('Classic continues the foundation sequence with the Three',
+    foundThreeOfSpades &&
+      await page.locator('#solitaire-board [data-drop-foundation="spades"] .solitaire-card')
+        .getAttribute('aria-label') === 'Three of spades');
+
+  await page.locator('#solitaire-mode').selectOption('spider');
+  const spider = await page.evaluate(() => ({
+    piles: document.querySelectorAll('#solitaire-board .solitaire-pile').length,
+    tableauCards: document.querySelectorAll('#solitaire-board .solitaire-pile .solitaire-card').length,
+    faceUp: document.querySelectorAll('#solitaire-board .solitaire-pile .solitaire-card.is-face-up').length,
+    stock: Number(document.querySelector('[data-action="spider-stock"]').dataset.count)
+  }));
+  ok('Spider deals 54 cards across ten columns with 50 in stock',
+    spider.piles === 10 && spider.tableauCards === 54 && spider.faceUp === 10 && spider.stock === 50,
+    JSON.stringify(spider));
+  await page.click('#solitaire-board [data-action="spider-stock"]');
+  ok('Spider deals one card to every column',
+    await page.locator('#solitaire-board .solitaire-pile .solitaire-card').count() === 64 &&
+      await page.locator('#solitaire-board [data-action="spider-stock"]').getAttribute('data-count') === '40');
+  await page.click('#solitaire-undo');
+  ok('Spider undo restores the stock deal',
+    await page.locator('#solitaire-board .solitaire-pile .solitaire-card').count() === 54 &&
+      await page.locator('#solitaire-board [data-action="spider-stock"]').getAttribute('data-count') === '50');
+
+  await page.locator('#solitaire-mode').selectOption('pyramid');
+  const pyramid = await page.evaluate(() => ({
+    rows: document.querySelectorAll('#solitaire-board .solitaire-pyramid__row').length,
+    cards: document.querySelectorAll('#solitaire-board .solitaire-pyramid__row .solitaire-card').length,
+    stock: Number(document.querySelector('[data-action="pyramid-stock"]').dataset.count),
+    exposed: document.querySelectorAll('#solitaire-board .solitaire-pyramid__row .solitaire-card:not([disabled])').length
+  }));
+  ok('Pyramid deals 28 cards in seven rows with 24 in stock',
+    pyramid.rows === 7 && pyramid.cards === 28 && pyramid.stock === 24 && pyramid.exposed === 7,
+    JSON.stringify(pyramid));
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0.999999999;
+    document.getElementById('solitaire-new').click();
+    Math.random = random;
+  });
+  await page.click('#solitaire-board .solitaire-pyramid__row:last-child .solitaire-card[aria-label="Ace of clubs"]');
+  await page.click('#solitaire-board .solitaire-pyramid__row:last-child .solitaire-card[aria-label="Queen of hearts"]');
+  ok('Pyramid removes an exposed pair totaling 13',
+    await page.locator('#solitaire-board .solitaire-pyramid__row .solitaire-card').count() === 26 &&
+      (await page.locator('#solitaire-moves').innerText()) === 'Moves: 1');
+  await page.click('#solitaire-undo');
+  ok('Pyramid undo restores a removed pair',
+    await page.locator('#solitaire-board .solitaire-pyramid__row .solitaire-card').count() === 28 &&
+      (await page.locator('#solitaire-moves').innerText()) === 'Moves: 0');
+  await page.click('#solitaire-board .solitaire-pyramid__row:last-child .solitaire-card[aria-label="King of hearts"]');
+  ok('Pyramid clears an exposed King by itself',
+    await page.locator('#solitaire-board .solitaire-pyramid__row .solitaire-card').count() === 27 &&
+      (await page.locator('#solitaire-moves').innerText()) === 'Moves: 1');
+  await page.click('#solitaire-undo');
+  ok('Pyramid undo restores a cleared King',
+    await page.locator('#solitaire-board .solitaire-pyramid__row .solitaire-card').count() === 28 &&
+      (await page.locator('#solitaire-moves').innerText()) === 'Moves: 0');
+  await page.setViewportSize({ width: 320, height: 800 });
+  const solitaireMobile = await page.evaluate(() => {
+    const dialog = document.getElementById('solitaire-dialog').getBoundingClientRect();
+    const card = document.querySelector('#solitaire-board .solitaire-card.is-face-up');
+    const rank = card.querySelector('.solitaire-card__corner');
+    return {
+      right: dialog.right,
+      width: window.innerWidth,
+      visible: dialog.width > 0,
+      cardWidth: card.getBoundingClientRect().width,
+      rankSize: Number.parseFloat(getComputedStyle(rank).fontSize)
+    };
+  });
+  ok('Solitaire dialog fits a narrow mobile viewport',
+    solitaireMobile.visible && solitaireMobile.right <= solitaireMobile.width + 1,
+    JSON.stringify(solitaireMobile));
+  ok('Solitaire card faces keep readable print on mobile',
+    solitaireMobile.cardWidth >= 44 && solitaireMobile.rankSize >= 15,
+    JSON.stringify(solitaireMobile));
+  await page.locator('#solitaire-close').click();
+  await page.setViewportSize({ width: 620, height: 1100 });
+
+  await setStore(progressionStore(1));
+  await page.reload();
+  await page.waitForTimeout(100);
+  await page.click('#game-menu > summary');
+  await page.click('#lucid-open');
+  ok('Lucid Circuit opens from the side-game menu', await page.locator('#lucid-dialog').isVisible());
+  const lucidBoard = await page.evaluate(() => ({
+    cells: document.querySelectorAll('#lucid-board > *').length,
+    source: document.querySelectorAll('#lucid-board .is-source').length,
+    beacon: document.querySelectorAll('#lucid-board .is-beacon').length,
+    prisms: document.querySelectorAll('#lucid-board .is-prism').length,
+    gates: document.querySelectorAll('#lucid-board .is-gate').length,
+    junctions: document.querySelectorAll('#lucid-board .is-junction').length,
+    fragments: document.querySelectorAll('#lucid-board .lucid-tile[data-index]').length
+  }));
+  ok('Lucid starts with a simple five-by-five circuit',
+    lucidBoard.cells === 25 && lucidBoard.source === 1 && lucidBoard.beacon === 1 &&
+      lucidBoard.prisms === 1 && lucidBoard.gates === 2 && lucidBoard.junctions === 2 &&
+      (await page.locator('#lucid-tier').innerText()).startsWith('EASY · LEVEL 1') &&
+      lucidBoard.fragments > 0,
+    JSON.stringify(lucidBoard));
+  const openSides = label => {
+    const match = label.match(/open sides ([NESW](?:, [NESW]){0,3})/);
+    if (!match) throw new Error(`Could not read circuit ports from: ${label}`);
+    return match[1].split(', ');
+  };
+  const orientFragment = async (index, required, forbidden = []) => {
+    const fragment = page.locator(`#lucid-board .lucid-tile[data-index="${index}"]`);
+    for (let turn = 0; turn < 4; turn++) {
+      if ((await page.locator('#lucid-status').innerText()).includes('reached the beacon.')) return;
+      const sides = openSides(await fragment.getAttribute('aria-label'));
+      if (required.every(side => sides.includes(side)) &&
+          forbidden.every(side => !sides.includes(side))) return;
+      await fragment.click();
+    }
+    const sides = openSides(await fragment.getAttribute('aria-label'));
+    if (!required.every(side => sides.includes(side)) ||
+        !forbidden.every(side => !sides.includes(side))) {
+      throw new Error(`Could not orient circuit fragment ${index} to ${required.join(",")}`);
+    }
+  };
+  const branchSide = row => row < 4 ? 'N' : 'S';
+  const centerSide = row => row < 4 ? 'S' : 'N';
+  const oppositeBranchSide = row => row < 4 ? 'S' : 'N';
+
+  await page.locator('#lucid-board .lucid-tile[data-index]').first().click();
+  ok('Lucid fragments rotate and can be undone',
+    (await page.locator('#lucid-moves').innerText()) === 'Rotations: 1' &&
+      await page.locator('#lucid-undo').isEnabled());
+  await page.click('#lucid-undo');
+  ok('Lucid undo restores the prior circuit',
+    (await page.locator('#lucid-moves').innerText()) === 'Rotations: 0' &&
+      !(await page.locator('#lucid-undo').isEnabled()));
+  await orientFragment(16, [], ['N']);
+  await orientFragment(11, ['W', 'N'], ['S']);
+  await orientFragment(6, ['S', 'E']);
+  await orientFragment(7, ['W', 'E']);
+  await orientFragment(8, ['W', 'S']);
+  /* 13's east port opens the beacon. Keep it shut while the decoy branch is probed, or
+     the circuit can complete before the gate ever rejects the cyan pulse. */
+  await orientFragment(13, ['N', 'S'], ['E']);
+  ok('Lucid easy tier teaches that cyan cannot pass a violet gate',
+    (await page.locator('#lucid-status').innerText()) ===
+      'Violet gate rejected the cyan pulse. Route through the first prism.',
+    await page.locator('#lucid-status').innerText());
+  await orientFragment(11, ['W', 'S'], ['N']);
+  await orientFragment(16, ['N', 'E']);
+  await orientFragment(17, ['W', 'E']);
+  await orientFragment(18, ['W', 'N']);
+  await orientFragment(13, ['E', 'S'], ['N']);
+  ok('Lucid easy tier is solvable with one phase prism',
+    (await page.locator('#lucid-status').innerText()) === 'Violet reached the beacon. Circuit solved.' &&
+      await page.locator('#lucid-dialog').evaluate(dialog => dialog.classList.contains('is-solved')));
+
+  await page.locator('#lucid-close').click();
+  await setStore(progressionStore(5));
+  await page.reload();
+  await page.waitForTimeout(100);
+  await page.click('#game-menu > summary');
+  await page.click('#lucid-open');
+  const mediumBoard = await page.locator('#lucid-board > *').count();
+  ok('Lucid expands to a seven-by-seven circuit at level 5',
+    mediumBoard === 49 &&
+      (await page.locator('#lucid-tier').innerText()).startsWith('MEDIUM · LEVEL 5') &&
+      await page.locator('#lucid-board .is-prism').count() === 1);
+  await page.locator('#lucid-close').click();
+  await setStore(progressionStore(10));
+  await page.reload();
+  await page.waitForTimeout(100);
+  await page.click('#game-menu > summary');
+  await page.click('#lucid-open');
+  const prismIndices = await page.locator('#lucid-board .lucid-tile.is-prism')
+    .evaluateAll(tiles => tiles.map(tile => Number(tile.dataset.index)));
+  const hardCounts = await page.evaluate(() => ({
+    cells: document.querySelectorAll('#lucid-board > *').length,
+    gates: document.querySelectorAll('#lucid-board .is-gate').length,
+    junctions: document.querySelectorAll('#lucid-board .is-junction').length
+  }));
+  ok('Lucid reaches a two-stage, three-phase nine-by-nine circuit at level 10',
+    hardCounts.cells === 81 && hardCounts.gates === 4 && hardCounts.junctions === 4 &&
+      prismIndices.length === 2 &&
+      (await page.locator('#lucid-tier').innerText()).startsWith('EXPERT · LEVEL 10'));
+  const lowerRow = Math.floor(prismIndices[0] / 9);
+  const upperRow = 8 - lowerRow;
+  const connectorRow = row => row < 4 ? row + 1 : row - 1;
+  const lowerEntryOne = lowerRow * 9 + 1;
+  const upperConnector = connectorRow(upperRow);
+  const lowerConnector = connectorRow(lowerRow);
+
+  await orientFragment(lowerEntryOne, [], [centerSide(lowerRow)]);
+  await orientFragment(37, ['W', branchSide(upperRow)], [oppositeBranchSide(upperRow)]);
+  await orientFragment(upperConnector * 9 + 1, ['N', 'S']);
+  await orientFragment(upperRow * 9 + 1, [centerSide(upperRow), 'E']);
+  await orientFragment(upperRow * 9 + 2, ['W', 'E']);
+  await orientFragment(upperRow * 9 + 3, ['W', centerSide(upperRow)]);
+  await orientFragment(upperConnector * 9 + 3, ['N', 'S']);
+  await orientFragment(39, ['E', branchSide(upperRow)], [oppositeBranchSide(upperRow)]);
+  ok('Lucid violet gates block the direct cyan branch',
+    (await page.locator('#lucid-status').innerText()) ===
+      'Violet gate rejected the cyan pulse. Route through the first prism.');
+
+  await orientFragment(37, ['W', branchSide(lowerRow)], [oppositeBranchSide(lowerRow)]);
+  await orientFragment(lowerConnector * 9 + 1, ['N', 'S']);
+  await orientFragment(lowerRow * 9 + 1, [centerSide(lowerRow), 'E']);
+  await orientFragment(prismIndices[0], ['W', 'E']);
+  await orientFragment(lowerRow * 9 + 3, ['W', centerSide(lowerRow)]);
+  await orientFragment(lowerConnector * 9 + 3, ['N', 'S']);
+  await orientFragment(39, ['E', branchSide(lowerRow)], [oppositeBranchSide(lowerRow)]);
+  await orientFragment(40, ['W', 'E']);
+  await orientFragment(41, ['W', branchSide(upperRow)], [oppositeBranchSide(upperRow)]);
+  const lowerEntryTwo = lowerRow * 9 + 5;
+  await orientFragment(lowerEntryTwo, [], [centerSide(lowerRow)]);
+  await orientFragment(upperConnector * 9 + 5, ['N', 'S']);
+  await orientFragment(upperRow * 9 + 5, [centerSide(upperRow), 'E']);
+  await orientFragment(upperRow * 9 + 6, ['W', 'E']);
+  await orientFragment(upperRow * 9 + 7, ['W', centerSide(upperRow)]);
+  await orientFragment(upperConnector * 9 + 7, ['N', 'S']);
+  await orientFragment(43, ['E', branchSide(upperRow)], [oppositeBranchSide(upperRow)]);
+  ok('Lucid amber gates reject violet before the second prism',
+    (await page.locator('#lucid-status').innerText()) ===
+      'Amber gate rejected the violet pulse. Route through the second prism.');
+
+  await orientFragment(41, ['W', branchSide(lowerRow)], [oppositeBranchSide(lowerRow)]);
+  await orientFragment(lowerConnector * 9 + 5, ['N', 'S']);
+  await orientFragment(lowerEntryTwo, [centerSide(lowerRow), 'E']);
+  await orientFragment(prismIndices[1], ['W', 'E']);
+  await orientFragment(lowerRow * 9 + 7, ['W', centerSide(lowerRow)]);
+  await orientFragment(lowerConnector * 9 + 7, ['N', 'S']);
+  await orientFragment(43, ['E', branchSide(lowerRow)], [oppositeBranchSide(lowerRow)]);
+  const solvedStatus = await page.locator('#lucid-status').innerText();
+  ok('Lucid two-prism chain unlocks the amber beacon',
+    solvedStatus === 'Amber reached the beacon. Two-stage circuit solved.' &&
+      await page.locator('#lucid-dialog').evaluate(dialog => dialog.classList.contains('is-solved')),
+    solvedStatus);
+  await page.setViewportSize({ width: 320, height: 800 });
+  const lucidMobile = await page.evaluate(() => {
+    const dialog = document.getElementById('lucid-dialog').getBoundingClientRect();
+    const board = document.getElementById('lucid-board').getBoundingClientRect();
+    return { right: dialog.right, boardRight: board.right, width: window.innerWidth };
+  });
+  ok('Lucid Circuit fits a narrow mobile viewport',
+    lucidMobile.right <= lucidMobile.width + 1 && lucidMobile.boardRight <= lucidMobile.width + 1,
+    JSON.stringify(lucidMobile));
+  await page.locator('#lucid-close').click();
+  await page.setViewportSize({ width: 620, height: 1100 });
 
   function M_LINE(level) {
     const size = level <= 5 ? 3 : level <= 9 ? 4 : level <= 13 ? 5 : level <= 17 ? 6

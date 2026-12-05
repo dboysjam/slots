@@ -84,16 +84,11 @@
     key: "neon",
     name: "Neon Reels",
     logo: ["NEON", "REELS"],
-    tagline: "Original fruit cabinet",
-    marquee: "Press spin to play",
-    palette: {
-      "--bg": "#07060f", "--panel": "#120f26", "--panel-2": "#1b1638", "--edge": "#2c2456",
-      "--neon": "#22d3ee", "--neon-2": "#a855f7", "--gold": "#fbbf24", "--text": "#e9e6ff",
-      "--muted": "#9b95c9", "--win": "#34d399", "--deep": "#0c0a1c",
-      "--reel-a": "#171238", "--reel-b": "#0d0a20", "--face-a": "#241a4a", "--face-b": "#120d2a",
-      "--glow-1": "rgba(168, 85, 247, .30)", "--glow-2": "rgba(34, 211, 238, .22)",
-      "--glow-3": "rgba(251, 191, 36, .14)"
-    },
+    tagline: "prime specimen",
+    marquee: "Spin to feed the culture",
+    /* Every cabinet is the one XENO theme at a different --tp-h. Nothing else re-brands. */
+    hue: 150,
+    palette: { "--tp-h": "150" },
     symbols: [
       { key: "cherry", glyph: "🍒", name: "Cherry", weight: 26, pay: { 3: 8, 4: 22, 5: 70 } },
       { key: "lemon", glyph: "🍋", name: "Lemon", weight: 22, pay: { 3: 7, 4: 22, 5: 65 } },
@@ -144,16 +139,10 @@
     key: "brickquest",
     name: "Brickquest",
     logo: ["BRICK", "QUEST"],
-    tagline: "8-bit platformer cabinet",
-    marquee: "Press start to jump in",
-    palette: {
-      "--bg": "#0e1526", "--panel": "#17233d", "--panel-2": "#1f3050", "--edge": "#33507d",
-      "--neon": "#4cc9f0", "--neon-2": "#f77f00", "--gold": "#ffd60a", "--text": "#f2f7ff",
-      "--muted": "#a8bede", "--win": "#57cc57", "--deep": "#0a1120",
-      "--reel-a": "#1d3050", "--reel-b": "#0f1e33", "--face-a": "#2a4470", "--face-b": "#14243d",
-      "--glow-1": "rgba(76, 201, 240, .28)", "--glow-2": "rgba(247, 127, 0, .20)",
-      "--glow-3": "rgba(87, 204, 87, .16)"
-    },
+    tagline: "pixel strain",
+    marquee: "Jump into the culture",
+    hue: 205,
+    palette: { "--tp-h": "205" },
     symbols: [
       { key: "brick", glyph: "🧱", name: "Brick", weight: 26, pay: { 3: 6, 4: 18, 5: 60 } },
       { key: "spore", glyph: "🍄", name: "Spore Cap", weight: 22, pay: { 3: 8, 4: 24, 5: 68 } },
@@ -205,16 +194,10 @@
     key: "realmquest",
     name: "Realmquest",
     logo: ["REALM", "QUEST"],
-    tagline: "Sword-and-sorcery cabinet",
-    marquee: "Press spin to begin the quest",
-    palette: {
-      "--bg": "#0a1410", "--panel": "#12241c", "--panel-2": "#1a3327", "--edge": "#2f5a41",
-      "--neon": "#7bd389", "--neon-2": "#c9a227", "--gold": "#e0b64a", "--text": "#eef6ea",
-      "--muted": "#9dbba6", "--win": "#86d96b", "--deep": "#08110d",
-      "--reel-a": "#1a3226", "--reel-b": "#0e1f17", "--face-a": "#24422f", "--face-b": "#10241a",
-      "--glow-1": "rgba(123, 211, 137, .26)", "--glow-2": "rgba(201, 162, 39, .18)",
-      "--glow-3": "rgba(230, 182, 74, .14)"
-    },
+    tagline: "overgrown strain",
+    marquee: "Spin to open the quest",
+    hue: 108,
+    palette: { "--tp-h": "108" },
     symbols: [
       { key: "shield", glyph: "🛡️", name: "Shield", weight: 26, pay: { 3: 7, 4: 20, 5: 64 } },
       { key: "bow", glyph: "🏹", name: "Yew Bow", weight: 22, pay: { 3: 6, 4: 18, 5: 58 } },
@@ -265,16 +248,10 @@
     key: "turbodash",
     name: "Turbodash",
     logo: ["TURBO", "DASH"],
-    tagline: "High-speed cabinet",
-    marquee: "Press spin to boost",
-    palette: {
-      "--bg": "#061024", "--panel": "#0c1b3a", "--panel-2": "#12274f", "--edge": "#1f4278",
-      "--neon": "#35a7ff", "--neon-2": "#ff4d5e", "--gold": "#ffd93d", "--text": "#eef5ff",
-      "--muted": "#9db4d8", "--win": "#3ddc97", "--deep": "#050c1c",
-      "--reel-a": "#12305c", "--reel-b": "#0a1c36", "--face-a": "#1c3f70", "--face-b": "#0c1e38",
-      "--glow-1": "rgba(53, 167, 255, .30)", "--glow-2": "rgba(255, 77, 94, .20)",
-      "--glow-3": "rgba(255, 217, 61, .16)"
-    },
+    tagline: "high-velocity strain",
+    marquee: "Spin to boost the culture",
+    hue: 28,
+    palette: { "--tp-h": "28" },
     symbols: [
       { key: "sneaker", glyph: "👟", name: "Sneaker", weight: 26, pay: { 3: 6, 4: 19, 5: 62 } },
       { key: "cloud", glyph: "☁️", name: "Cloud", weight: 22, pay: { 3: 7, 4: 21, 5: 60 } },
@@ -319,33 +296,9 @@
     }
   };
 
-  function rgbaFromHex(hex, alpha) {
-    var color = parseInt(hex.slice(1), 16);
-    return "rgba(" + (color >> 16) + ", " + ((color >> 8) & 255) + ", " + (color & 255) + ", " + alpha + ")";
-  }
-
-  function extraPalette(colors) {
-    var panelMix = "color-mix(in srgb, " + colors.panel + " 72%, " + colors.accent + ")";
-    return {
-      "--bg": colors.bg,
-      "--panel": colors.panel,
-      "--panel-2": panelMix,
-      "--edge": "color-mix(in srgb, " + colors.panel + " 45%, " + colors.accent + ")",
-      "--neon": colors.accent,
-      "--neon-2": colors.secondary,
-      "--gold": colors.gold,
-      "--text": colors.text,
-      "--muted": colors.muted,
-      "--win": colors.win,
-      "--deep": colors.deep,
-      "--reel-a": "color-mix(in srgb, " + colors.panel + " 70%, " + colors.deep + ")",
-      "--reel-b": colors.deep,
-      "--face-a": panelMix,
-      "--face-b": "color-mix(in srgb, " + colors.panel + " 50%, " + colors.deep + ")",
-      "--glow-1": rgbaFromHex(colors.accent, 0.28),
-      "--glow-2": rgbaFromHex(colors.secondary, 0.2),
-      "--glow-3": rgbaFromHex(colors.gold, 0.14)
-    };
+  /* A cabinet is a specimen of the one theme: it sets --tp-h and nothing else. */
+  function huePalette(hue) {
+    return { "--tp-h": String(hue) };
   }
 
   function makeExtraCabinet(config) {
@@ -370,7 +323,8 @@
       logo: config.logo,
       tagline: config.tagline,
       marquee: config.marquee,
-      palette: extraPalette(config.colors),
+      hue: config.hue,
+      palette: huePalette(config.hue),
       symbols: symbols,
       wilds: wilds,
       announce: {
@@ -408,9 +362,8 @@
   var EXTRA_CABINETS = [
     {
       key: "deepcurrent", name: "Deepcurrent", logo: ["DEEP", "CURRENT"],
-      tagline: "Ocean-depths cabinet", marquee: "Dive in to play",
-      colors: { bg: "#04121a", panel: "#0a2531", accent: "#3be0cf", secondary: "#388bff",
-        gold: "#f6d365", text: "#e8fffb", muted: "#9ec7c8", win: "#68f0a7", deep: "#020a10" },
+      tagline: "abyssal strain", marquee: "Dive into the culture",
+      hue: 225,
       symbols: [
         ["seashell", "🐚", "Seashell"], ["pearl", "🫧", "Pearl Bubble"], ["coral", "🪸", "Coral"],
         ["tropical-fish", "🐠", "Reef Fish"], ["crab", "🦀", "Crab"], ["dolphin", "🐬", "Dolphin"],
@@ -425,9 +378,8 @@
     },
     {
       key: "candycascade", name: "Candy Cascade", logo: ["CANDY", "CASCADE"],
-      tagline: "Confectionery cabinet", marquee: "Pick a sweet and spin",
-      colors: { bg: "#1d0c20", panel: "#35143b", accent: "#ff71c8", secondary: "#82f2a4",
-        gold: "#ffe27a", text: "#fff2fb", muted: "#d0a8ca", win: "#74e6ad", deep: "#100713" },
+      tagline: "saccharine strain", marquee: "Spin the sweet culture",
+      hue: 330,
       symbols: [
         ["lollipop", "🍭", "Lollipop"], ["wrapped-candy", "🍬", "Wrapped Candy"], ["donut", "🍩", "Donut"],
         ["cupcake", "🧁", "Cupcake"], ["cookie", "🍪", "Cookie"], ["ice-cream", "🍨", "Ice Cream"],
@@ -442,9 +394,8 @@
     },
     {
       key: "wildwood", name: "Wildwood", logo: ["WILD", "WOOD"],
-      tagline: "Rainforest adventure cabinet", marquee: "Follow the forest trail",
-      colors: { bg: "#07170d", panel: "#14311d", accent: "#8ee35f", secondary: "#e3b84b",
-        gold: "#f4d36a", text: "#f2ffea", muted: "#a6c59b", win: "#79db8c", deep: "#040e08" },
+      tagline: "canopy strain", marquee: "Follow the mycelium",
+      hue: 88,
       symbols: [
         ["leaf", "🍃", "Leaf"], ["fern", "🌿", "Fern"], ["mushroom", "🍄", "Mushroom"],
         ["pineapple", "🍍", "Forest Fruit"], ["parrot", "🦜", "Parrot"], ["pawprint", "🐾", "Pawprint"],
@@ -459,9 +410,8 @@
     },
     {
       key: "corsaircove", name: "Corsair Cove", logo: ["CORSAIR", "COVE"],
-      tagline: "High-seas treasure cabinet", marquee: "Set sail for a spin",
-      colors: { bg: "#08131b", panel: "#182d39", accent: "#48d2ca", secondary: "#e9a94f",
-        gold: "#ffd275", text: "#f0fbfc", muted: "#a2bdc4", win: "#69e1a7", deep: "#040a10" },
+      tagline: "tidewreck strain", marquee: "Set sail for a specimen",
+      hue: 172,
       symbols: [
         ["doubloon", "🪙", "Doubloon"], ["compass", "🧭", "Compass"], ["anchor", "⚓", "Anchor"],
         ["spyglass", "🔭", "Spyglass"], ["parrot", "🦜", "Parrot"], ["barrel", "🛢️", "Rum Barrel"],
@@ -476,9 +426,8 @@
     },
     {
       key: "sunscarab", name: "Sunscarab", logo: ["SUN", "SCARAB"],
-      tagline: "Desert dynasty cabinet", marquee: "Unseal the sun temple",
-      colors: { bg: "#1a1107", panel: "#35240e", accent: "#f4c453", secondary: "#e47d3e",
-        gold: "#f8e08b", text: "#fff6df", muted: "#ccb184", win: "#8bd18a", deep: "#100a04" },
+      tagline: "sunbaked strain", marquee: "Unseal the sun vault",
+      hue: 62,
       symbols: [
         ["scarab", "🪲", "Scarab"], ["lotus", "🪷", "Lotus"], ["sun", "☀️", "Sun Disc"],
         ["urn", "⚱️", "Canopic Jar"], ["cobra", "🐍", "Cobra"], ["sphinx", "🦁", "Sphinx"],
@@ -493,9 +442,8 @@
     },
     {
       key: "moonlitmidway", name: "Moonlit Midway", logo: ["MOONLIT", "MIDWAY"],
-      tagline: "Haunted carnival cabinet", marquee: "Step right up after dark",
-      colors: { bg: "#10091a", panel: "#241535", accent: "#d58bff", secondary: "#ff648c",
-        gold: "#ffd36e", text: "#fff1fb", muted: "#c5abd3", win: "#71dfb0", deep: "#08050f" },
+      tagline: "nightbloom strain", marquee: "Step up after dark",
+      hue: 295,
       symbols: [
         ["ticket", "🎟️", "Ticket"], ["popcorn", "🍿", "Popcorn"], ["balloon", "🎈", "Balloon"],
         ["carousel", "🎠", "Carousel Horse"], ["mask", "🎭", "Masquerade Mask"], ["top-hat", "🎩", "Top Hat"],
@@ -510,9 +458,8 @@
     },
     {
       key: "clockworkcoast", name: "Clockwork Coast", logo: ["CLOCKWORK", "COAST"],
-      tagline: "Steampunk workshop cabinet", marquee: "Wind the reels and roll",
-      colors: { bg: "#151008", panel: "#302317", accent: "#e9ad55", secondary: "#61c6bc",
-        gold: "#f3d27a", text: "#fff6e6", muted: "#c0aa8c", win: "#82d890", deep: "#0b0805" },
+      tagline: "brasswork strain", marquee: "Wind the culture and roll",
+      hue: 45,
       symbols: [
         ["cog", "⚙️", "Brass Cog"], ["wrench", "🔧", "Wrench"], ["pocket-watch", "⌚", "Pocket Watch"],
         ["oil-lamp", "🪔", "Oil Lamp"], ["screw", "🔩", "Rivet"], ["train", "🚂", "Steam Engine"],
@@ -527,9 +474,8 @@
     },
     {
       key: "frostfall", name: "Frostfall", logo: ["FROST", "FALL"],
-      tagline: "Arctic expedition cabinet", marquee: "Brave the winter reels",
-      colors: { bg: "#06131d", panel: "#14283b", accent: "#8be9ff", secondary: "#78a9ff",
-        gold: "#ffe28a", text: "#ecfbff", muted: "#a4bdcf", win: "#7ef0c2", deep: "#030a12" },
+      tagline: "cryo strain", marquee: "Brave the frozen culture",
+      hue: 240,
       symbols: [
         ["snowflake", "❄️", "Snowflake"], ["mitten", "🧤", "Mitten"], ["skates", "⛸️", "Ice Skates"],
         ["pine", "🌲", "Pine Tree"], ["fox", "🦊", "Arctic Fox"], ["aurora", "🌌", "Aurora"],
@@ -544,9 +490,8 @@
     },
     {
       key: "skybound", name: "Skybound", logo: ["SKY", "BOUND"],
-      tagline: "Airship adventure cabinet", marquee: "Catch a current and spin",
-      colors: { bg: "#081625", panel: "#142d46", accent: "#70d7ff", secondary: "#ffb94f",
-        gold: "#ffe17d", text: "#f0f8ff", muted: "#abc2d7", win: "#74e6bd", deep: "#040c16" },
+      tagline: "updraft strain", marquee: "Catch a current and spin",
+      hue: 188,
       symbols: [
         ["feather", "🪶", "Feather"], ["cloud", "☁️", "Cloud"], ["kite", "🪁", "Kite"],
         ["wind", "🌬️", "Wind Gust"], ["falcon", "🦅", "Falcon"], ["balloon", "🎈", "Balloon"],
@@ -561,9 +506,8 @@
     },
     {
       key: "starvoyage", name: "Starvoyage", logo: ["STAR", "VOYAGE"],
-      tagline: "Deep-space exploration cabinet", marquee: "Launch into the stars",
-      colors: { bg: "#0b0820", panel: "#1d1642", accent: "#bd88ff", secondary: "#43d5ff",
-        gold: "#ffe16d", text: "#f7f2ff", muted: "#b8acd6", win: "#65e6b3", deep: "#060411" },
+      tagline: "void strain", marquee: "Launch into the dark",
+      hue: 275,
       symbols: [
         ["star", "🌟", "Star"], ["moon", "🌙", "Moon"], ["planet", "🪐", "Ringed Planet"],
         ["astronaut", "🧑‍🚀", "Astronaut"], ["comet", "☄️", "Comet"], ["satellite", "🛰️", "Satellite"],

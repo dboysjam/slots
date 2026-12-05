@@ -1,0 +1,122 @@
+/* Theme Pack 164 — v1.9.0
+   Usage: <html data-theme="xeno"> ... then style everything with var(--tp-*).
+   Re-brand per app: html { --tp-h: 150; }  — must be declared on the SAME element as the theme block.
+   Runtime switch: document.documentElement.dataset.theme = 'xeno';
+
+   Reveals: see reveal.js — <div data-reveal="theme" data-reveal-index="0">. Keyframe names and timing
+   come from --tp-reveal / --tp-dur-slow / --tp-stagger / --tp-reveal-dist.
+
+   Image treatment: wrap every photo in a container and apply
+     border-radius:var(--tp-img-r); border:var(--tp-img-frame); box-shadow:var(--tp-img-sh);
+     filter:var(--tp-img-filter); transform:rotate(var(--tp-img-tilt)); aspect-ratio:var(--tp-img-ar);
+   then layer an accent overlay:
+     background:var(--tp-grad); opacity:var(--tp-img-overlay-op); mix-blend-mode:var(--tp-img-blend);
+*/
+
+@keyframes tp-pop{0%{transform:scale(.88);opacity:0}62%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+@keyframes tp-up{from{transform:translateY(var(--tp-reveal-dist,16px));opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes tp-down{from{transform:translateY(-16px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes tp-sheet{from{transform:translateY(102%)}to{transform:translateY(0)}}
+@keyframes tp-fade{from{opacity:0}to{opacity:1}}
+@keyframes tp-wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes tp-curtain{from{clip-path:inset(100% 0 0 0);transform:translateY(var(--tp-reveal-dist,16px))}to{clip-path:inset(0 0 0 0);transform:translateY(0)}}
+@keyframes tp-rise{from{clip-path:inset(0 0 100% 0);transform:translateY(var(--tp-reveal-dist,16px))}to{clip-path:inset(0 0 0 0);transform:translateY(0)}}
+@keyframes tp-blur-in{from{opacity:0;filter:blur(16px);transform:scale(1.05) translateY(var(--tp-reveal-dist,16px))}to{opacity:1;filter:blur(0);transform:scale(1) translateY(0)}}
+@keyframes tp-glitch{0%{opacity:0;transform:translate3d(-6px,0,0);clip-path:inset(40% 0 38% 0)}18%{opacity:1;transform:translate3d(5px,0,0);clip-path:inset(12% 0 62% 0)}36%{transform:translate3d(-3px,0,0);clip-path:inset(68% 0 6% 0)}54%{transform:translate3d(2px,0,0);clip-path:inset(0 0 0 0)}72%{transform:translate3d(-1px,0,0)}100%{opacity:1;transform:none;clip-path:inset(0 0 0 0)}}
+@keyframes tp-tape{from{opacity:0;transform:rotate(-9deg) translateY(var(--tp-reveal-dist,16px)) scale(.95)}to{opacity:1;transform:rotate(var(--tp-img-tilt,0deg)) translateY(0) scale(1)}}
+@keyframes tp-zoom{from{transform:scale(1.16)}to{transform:scale(1)}}
+@keyframes tp-bar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tp-shake{10%,90%{transform:translateX(-2px)}30%,70%{transform:translateX(3px)}50%{transform:translateX(-4px)}}
+@keyframes tp-pulse{0%,100%{opacity:1}50%{opacity:.42}}
+@keyframes tp-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+@keyframes tp-shimmer{from{background-position:-160% 0}to{background-position:260% 0}}
+@keyframes tp-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes tp-spin{to{transform:rotate(360deg)}}
+@keyframes tp-blink{50%{opacity:0}}
+@keyframes tp-tilt{0%,100%{transform:rotate(-2.5deg)}50%{transform:rotate(2.5deg)}}
+@keyframes tp-drift{0%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(4%,-3%,0) scale(1.12)}100%{transform:translate3d(0,0,0) scale(1)}}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}}
+
+@keyframes fx-scroll{from{background-position:0 0}to{background-position:0 160px}}
+@keyframes fx-floor{from{background-position:0 0}to{background-position:0 64px}}
+@keyframes fx-spin{to{transform:rotate(360deg)}}
+@keyframes fx-hue{to{filter:hue-rotate(360deg)}}
+@keyframes fx-flicker{0%,100%{opacity:var(--tp-fx-op)}7%{opacity:0}9%{opacity:var(--tp-fx-op)}52%{opacity:calc(var(--tp-fx-op)*.4)}54%{opacity:var(--tp-fx-op)}}
+@keyframes fx-blob{0%{transform:translate(0,0) scale(1) rotate(0)}33%{transform:translate(8%,-6%) scale(1.15) rotate(40deg)}66%{transform:translate(-6%,8%) scale(.92) rotate(-30deg)}100%{transform:none}}
+@keyframes fx-stars{from{background-position:0 0,0 0,0 0}to{background-position:0 400px,0 260px,0 140px}}
+@keyframes fx-foil{from{background-position:0% 50%}to{background-position:200% 50%}}
+@keyframes fx-diag{from{background-position:0 0}to{background-position:120px 120px}}
+@keyframes d3-sway{0%,100%{transform:perspective(1100px) rotateY(-14deg) rotateX(6deg)}50%{transform:perspective(1100px) rotateY(14deg) rotateX(-4deg)}}
+@keyframes d3-float{0%,100%{transform:perspective(1200px) rotateX(18deg) translateY(0)}50%{transform:perspective(1200px) rotateX(10deg) translateY(-14px)}}
+@keyframes d3-glitch{0%,92%,100%{transform:none;filter:none}93%{transform:translate(-4px,2px) skewX(-6deg);filter:drop-shadow(4px 0 0 #ff003c) drop-shadow(-4px 0 0 #00e5ff)}95%{transform:translate(3px,-1px) skewX(4deg)}97%{transform:translate(-1px,0);filter:drop-shadow(-3px 0 0 #ff003c) drop-shadow(3px 0 0 #00e5ff)}}
+@keyframes d3-wobble{0%,100%{transform:rotate(-1.5deg)}50%{transform:rotate(1.5deg) translateY(-6px)}}
+@keyframes fx-slide{from{background-position:0 0}to{background-position:-160px 0}}
+@keyframes fx-fall{from{background-position:0 0,0 0,0 0}to{background-position:0 160px,0 320px,0 480px}}
+@keyframes d3-card{0%,100%{transform:perspective(900px) rotateX(10deg) rotateY(-16deg) rotateZ(2deg)}50%{transform:perspective(900px) rotateX(4deg) rotateY(-6deg) translateY(-8px)}}
+@keyframes d3-bounce{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-10px) scale(1.01,.99)}60%{transform:translateY(0) scale(1.01,.98)}}
+@keyframes d3-web{0%,100%{transform:perspective(2400px) rotateX(2.5deg) rotateY(-3deg)}50%{transform:perspective(2400px) rotateX(1deg) rotateY(3deg) translateY(-4px)}}
+/* Web / landing: gentle tilt only on themes that declare --tp-3d or --tp-3d-anim. Set --tp-3d-web:d3-web 14s ease-in-out infinite on those themes (or none). */
+.tp-web-stage{position:relative;isolation:isolate;overflow:hidden;animation:var(--tp-3d-web,none);transform-origin:50% 50%}
+.tp-web-stage>.tp-fx{inset:-20%}
+.tp-fx{position:absolute;inset:-40%;z-index:-1;pointer-events:none;background:var(--tp-fx);background-size:var(--tp-fx-size);opacity:var(--tp-fx-op);mix-blend-mode:var(--tp-fx-blend);transform:var(--tp-fx-tf);animation:var(--tp-fx-anim)}
+.tp-screen{position:relative;isolation:isolate;overflow:hidden}
+.tp-stage{transform:var(--tp-3d);animation:var(--tp-3d-anim);transform-style:preserve-3d}
+
+[data-theme="xeno"]{--tp-h:150;--tp-fx:radial-gradient(12% 16% at 30% 40%, oklch(0.7 0.24 calc(var(--tp-h) + 0)) 0 40%, transparent 70%), radial-gradient(10% 12% at 70% 70%, oklch(0.6 0.24 calc(var(--tp-h) + 150)) 0 40%, transparent 70%);--tp-fx-size:auto;--tp-fx-anim:fx-blob 7s ease-in-out infinite;--tp-fx-op:0.55;--tp-fx-blend:screen;--tp-fx-tf:none;--tp-3d:none;--tp-3d-anim:d3-wobble 4s ease-in-out infinite;--tp-3d-web:d3-web 14s ease-in-out infinite;--tp-dur-slow:600ms;--tp-stagger:70ms;--tp-reveal:tp-blur-in;--tp-reveal-dist:20px;--tp-img-r:40px 10px 40px 10px;--tp-img-frame:none;--tp-img-sh:none;--tp-img-filter:saturate(1.5) hue-rotate(40deg) contrast(1.1);--tp-img-overlay-op:0.4;--tp-img-blend:color;--tp-img-tilt:0deg;--tp-img-ar:4 / 5;--tp-bg:#0b0612;--tp-canvas:radial-gradient(60% 40% at 30% 20%, oklch(0.3 0.14 calc(var(--tp-h) + 160)) 0%, transparent 70%), #0b0612;--tp-surf:#140c20;--tp-surf-2:#20122f;--tp-ink:#f0ffe8;--tp-mute:#b0c8a4;--tp-acc:oklch(0.86 0.24 calc(var(--tp-h) + 0));--tp-acc-2:oklch(0.64 0.24 calc(var(--tp-h) + 150));--tp-acc-ink:#0b0612;--tp-line:oklch(0.5 0.16 calc(var(--tp-h) + 0));--tp-grad:radial-gradient(120% 120% at 30% 20%, oklch(0.9 0.22 calc(var(--tp-h) + 0)), oklch(0.6 0.24 calc(var(--tp-h) + 150)));--tp-r:40px 10px 40px 10px;--tp-r-sm:18px 4px;--tp-r-lg:48px 14px;--tp-r-btn:999px;--tp-sh:0 0 50px oklch(0.5 0.22 calc(var(--tp-h) + 0));--tp-sh-sm:0 0 18px oklch(0.5 0.2 calc(var(--tp-h) + 0));--tp-bw:1px;--tp-font-display:'Syne', system-ui;--tp-font-body:'Space Grotesk', system-ui;--tp-font-mono:'JetBrains Mono', monospace;--tp-w-display:800;--tp-track-display:-0.02em;--tp-case-display:none;--tp-hero:80px;--tp-dur:200ms;--tp-ease:cubic-bezier(.34,1.6,.64,1);--tp-press:0.95;--tp-tex:none;--tp-blur:none;}
+
+/* ---------- token-derived primitives shared by every screen of this app ---------- */
+
+.tp-hairline { border: var(--tp-bw) solid color-mix(in oklch, var(--tp-line) 42%, transparent); }
+.tp-plate {
+  background: var(--tp-surf);
+  border: var(--tp-bw) solid color-mix(in oklch, var(--tp-line) 32%, transparent);
+  border-radius: var(--tp-r);
+}
+.tp-sunken {
+  background: var(--tp-surf-2);
+  border-radius: var(--tp-r-sm);
+}
+.tp-label {
+  font-family: var(--tp-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: var(--tp-mute);
+}
+.tp-display {
+  font-family: var(--tp-font-display);
+  font-weight: var(--tp-w-display);
+  letter-spacing: var(--tp-track-display);
+  color: var(--tp-ink);
+}
+.tp-num {
+  font-family: var(--tp-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.tp-press {
+  transition: transform var(--tp-dur) var(--tp-ease);
+}
+.tp-press:active:not(:disabled) { transform: scale(var(--tp-press)); }
+
+/* Specimen imagery: every photo gets the biotech treatment, never a bare stock shot. */
+.tp-img {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: var(--tp-img-ar);
+  border-radius: var(--tp-img-r);
+  border: var(--tp-img-frame);
+  box-shadow: var(--tp-img-sh);
+  filter: var(--tp-img-filter);
+  transform: rotate(var(--tp-img-tilt));
+}
+.tp-img > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tp-img::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--tp-grad);
+  opacity: var(--tp-img-overlay-op);
+  mix-blend-mode: var(--tp-img-blend);
+  pointer-events: none;
+}

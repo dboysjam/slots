@@ -15,14 +15,16 @@
   var STAGGER_PER_ROW = 12;
   var STAGGER_MIN = 110;
   var SPIN_EASE = "cubic-bezier(.16,.84,.28,1.04)";
+  var CELL_MAX = 200;
+  var SYMBOL_RATIO = 0.74;
 
   var QUESTS = [
-    { chapter: "CHAPTER 1 · THE FIRST SPARK", title: "Learn the Reels", copy: "Play 5 spins to begin your legend.", stat: "spins", goal: 5 },
-    { chapter: "CHAPTER 2 · FORTUNE'S TRAIL", title: "Find Your Fortune", copy: "Land 3 winning spins.", stat: "wins", goal: 3 },
-    { chapter: "CHAPTER 3 · WILD MAGIC", title: "Awaken the Wilds", copy: "Trigger a bonus round.", stat: "features", goal: 1 },
-    { chapter: "CHAPTER 4 · THE OLD ROAD", title: "Walk the Side Paths", copy: "Complete a side quest: Rune Recall or Ember Run.", stat: "sideGames", goal: 1 },
-    { chapter: "CHAPTER 5 · THE BOSS GATES", title: "Slay a Gatekeeper", copy: "Defeat a boss. Winning spins damage the boss.", stat: "bosses", goal: 1 },
-    { chapter: "CHAPTER 6 · YOUR LEGEND", title: "A Name in the Stars", copy: "Land 10 winning spins.", stat: "wins", goal: 10 }
+    { chapter: "CULTURE 1 · FIRST DIVISION", title: "Learn the Reels", copy: "Five spins and the specimen takes hold.", stat: "spins", goal: 5 },
+    { chapter: "CULTURE 2 · FEEDING TRAIL", title: "Find Your Fortune", copy: "Three winning plates. It is learning you.", stat: "wins", goal: 3 },
+    { chapter: "CULTURE 3 · MUTATION", title: "Awaken the Wilds", copy: "Force one mutation — a bonus round.", stat: "features", goal: 1 },
+    { chapter: "CULTURE 4 · SIDE CULTURES", title: "Walk the Side Paths", copy: "Run a side culture: Rune Recall or Ember Run.", stat: "sideGames", goal: 1 },
+    { chapter: "CULTURE 5 · THE GATES", title: "Slay a Gatekeeper", copy: "Break a gatekeeper. Wins feed it damage.", stat: "bosses", goal: 1 },
+    { chapter: "CULTURE 6 · FULL BLOOM", title: "A Name in the Stars", copy: "Ten winning plates and it names itself.", stat: "wins", goal: 10 }
   ];
 
   var LEGACY_BOSS_LEVELS = {
@@ -320,7 +322,8 @@
       btn.className = "cabinetbtn";
       btn.type = "button";
       btn.dataset.cabinet = t.key;
-      btn.style.setProperty("--chip", t.palette["--neon"]);
+      /* Each swatch shows its own hue before the cabinet is even selected. */
+      btn.style.setProperty("--chip", "oklch(0.86 0.24 " + t.hue + ")");
       btn.setAttribute("aria-pressed", String(t.key === state.theme));
       btn.title = t.name + " — " + t.tagline;
 
@@ -371,7 +374,7 @@
     poolCache = { theme: "", level: 0, pool: null };
     applyPalette(next);
     renderLogo();
-    document.title = theme().name + " — Level Up Slots";
+    document.title = theme().name + " — XENO Specimen Reels";
     buildReels(M.randomColumns(size(), pool()));
     buildLineSeg();
     buildPaytable();
@@ -421,19 +424,39 @@
     el.machine.style.setProperty(name, value);
   }
 
+  /* How much of the viewport the chrome above and below the reels owns, so the board
+     can be centred in the band that is actually free. */
+  function chromeSpace() {
+    var head = document.querySelector(".machine__head");
+    var menu = document.querySelector(".game-menu");
+    var controls = document.querySelector(".controls");
+    var keys = document.querySelector(".keys");
+    return {
+      top: (head ? head.offsetHeight : 54) + (menu ? menu.offsetHeight : 40) + 16,
+      bottom: (controls ? controls.offsetHeight : 200) + (keys ? keys.offsetHeight : 18) + 16
+    };
+  }
+
   function layout() {
     var n = size();
     var gap = n >= 8 ? 3 : n >= 5 ? 4 : 5;
-    var avail = el.grid.clientWidth || 320;
-    var cellWidth = Math.floor((avail - gap * (n - 1)) / n);
-    var boardHeight = el.grid.clientHeight || Math.floor(window.innerHeight * 0.5);
-    var row = Math.max(14, Math.floor(boardHeight / n));
-    var symbolSize = Math.max(12, Math.min(96, Math.round(Math.min(cellWidth, row) * 0.58)));
+    var chrome = chromeSpace();
+    var availWidth = el.grid.clientWidth || 320;
+    var availHeight = (el.grid.clientHeight || window.innerHeight) - chrome.top - chrome.bottom;
+    /* Square cells in a contained chamber: symbols never float in a stretched void. */
+    var maxBoard = Math.min(availWidth - 16, n * CELL_MAX);
+    var cellWidth = Math.floor((maxBoard - gap * (n - 1)) / n);
+    var cellHeight = Math.floor((Math.max(140, availHeight) - gap * (n - 1)) / n);
+    var cell = Math.max(12, Math.min(cellWidth, cellHeight));
+    /* The ceiling has to clear the largest cell, or big boards keep small glyphs. */
+    var symbolSize = Math.max(11, Math.min(Math.round(CELL_MAX * SYMBOL_RATIO), Math.round(cell * SYMBOL_RATIO)));
 
     setVar("--gap", gap + "px");
-    setVar("--row", row + "px");
+    setVar("--row", cell + "px");
     setVar("--sym-size", symbolSize + "px");
     setVar("--n", String(n));
+    setVar("--chrome-top", chrome.top + "px");
+    setVar("--chrome-bottom", chrome.bottom + "px");
     el.reels.style.gridTemplateColumns = "repeat(" + n + ", minmax(0, 1fr))";
   }
 
@@ -852,9 +875,9 @@
       el.questFill.style.width = pct + "%";
       el.questBar.setAttribute("aria-valuenow", String(pct));
     } else {
-      el.questChapter.textContent = "EPILOGUE · THE LEGEND CONTINUES";
+      el.questChapter.textContent = "EPILOGUE · SPECIMEN SELF-SUSTAINING";
       el.questTitle.textContent = "A Name Among the Stars";
-      el.questCopy.textContent = "The road is yours. Hunt achievements, challenge every boss, and master each cabinet.";
+      el.questCopy.textContent = "It no longer needs feeding. Hunt every mutation, break every gate, and run all fourteen cultures.";
       el.questCounter.textContent = "COMPLETE";
       el.questFill.style.width = "100%";
       el.questBar.setAttribute("aria-valuenow", "100");
@@ -1200,15 +1223,15 @@
     });
   }
 
-  /* Vertical values come from offsetTop, which ignores the celebration transform,
-     so paylines never drift off the symbols they mark. */
+  /* Both axes are measured from the grid's own box, which is the payline canvas origin,
+     and drawing happens before the celebrate transform is applied. */
   function reelGeometry() {
     var gb = el.grid.getBoundingClientRect();
     var n = size();
     return reelEls.map(function (reel) {
       var rb = reel.getBoundingClientRect();
-      var rh = reel.offsetHeight / n;
-      var top = reel.offsetTop;
+      var rh = rb.height / n;
+      var top = rb.top - gb.top;
       var rows = [];
       for (var i = 0; i < n; i++) rows.push(top + rh * (i + 0.5));
       return { x: rb.left - gb.left + rb.width / 2, rows: rows };
@@ -1618,7 +1641,7 @@
     load();
     applyPalette(state.theme);
     renderLogo();
-    document.title = theme().name + " — Level Up Slots";
+    document.title = theme().name + " — XENO Specimen Reels";
     buildCabinets();
     renderCabinets();
     buildLineSeg();

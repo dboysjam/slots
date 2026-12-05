@@ -1,59 +1,79 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="xeno" style="--tp-h: 150">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Neon Reels — Level Up Slots</title>
-<meta name="theme-color" content="#0b0615" />
-<meta name="background-color" content="#0b0615" />
-<link rel="stylesheet" href="css/style.css?v=20" />
+<title>Neon Reels — XENO Specimen Reels</title>
+<meta name="theme-color" content="#0b0612" />
+<meta name="background-color" content="#0b0612" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" />
+<link rel="stylesheet" href="css/theme.css?v=1" />
+<link rel="stylesheet" href="css/style.css?v=26" />
 <link rel="manifest" href="./manifest.webmanifest" />
 <link rel="apple-touch-icon" href="./icons/icon-192.png" />
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎰</text></svg>" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='34' fill='%230b0612' stroke='%23c6ff4a' stroke-width='8'/><circle cx='50' cy='50' r='10' fill='%23c6ff4a'/></svg>" />
 </head>
 <body>
-<div class="glow" aria-hidden="true"></div>
+<main class="machine tp-screen">
+  <div class="glow tp-fx" aria-hidden="true"></div>
 
-<main class="machine">
   <header class="machine__head">
     <h1 class="logo" id="logo">NEON<span>REELS</span></h1>
     <div class="machine__status">
       <div class="balance">
-        <span class="balance__label">Balance</span>
+        <span class="balance__label">Biomass</span>
         <span class="balance__value" id="balance"><span id="balance-amount">$10.00</span></span>
       </div>
-      <span class="progress__level">LV<b id="level">1</b></span>
+      <span class="progress__level">Strain<b id="level">1</b></span>
     </div>
   </header>
 
   <details class="game-menu" id="game-menu">
-    <summary>Cabinets, progress &amp; quests</summary>
+    <summary>Specimens, strains & side cultures</summary>
     <div class="game-menu__content">
-      <nav class="cabinets" id="cabinets" aria-label="Choose a cabinet"></nav>
+      <nav class="cabinets" id="cabinets" aria-label="Choose a specimen cabinet"></nav>
+
+      <section class="card-games" aria-labelledby="card-games-title">
+        <div>
+          <h2 id="card-games-title">The Quiet Dish</h2>
+          <p>No wagers, no timer. Slow cards while the culture rests.</p>
+        </div>
+        <button class="btn btn--sidequest" id="solitaire-open" type="button">Play Solitaire</button>
+      </section>
+      <section class="lucid-promo" aria-labelledby="lucid-promo-title">
+        <div>
+          <span class="lucid-promo__eyebrow">NO WAGERS · NO TIMER</span>
+          <h2 id="lucid-promo-title">Lucid Circuit</h2>
+          <p>Start on a 5 × 5 circuit. It grows into 9 × 9 three-phase logic as the strain matures.</p>
+        </div>
+        <button class="btn btn--sidequest" id="lucid-open" type="button">Enter the circuit</button>
+      </section>
 
       <section class="progress">
         <div class="progress__row">
           <span class="progress__grid" id="grid-size">3 × 3 grid</span>
           <div class="progress__spacer"></div>
-          <button class="btn btn--ghost" id="progress-reset">Reset level</button>
+          <button class="btn btn--ghost" id="progress-reset">Reset strain</button>
         </div>
         <div class="xpbar">
           <div class="xpbar__fill" id="xp-fill"></div>
           <span class="xpbar__text" id="xp-text">0 / 60 XP</span>
         </div>
-        <ul class="features" id="features" aria-label="Wild tiers"></ul>
+        <ul class="features" id="features" aria-label="Mutations online"></ul>
       </section>
 
       <section class="questbook" aria-labelledby="questbook-title">
     <div class="questbook__heading">
       <div>
-        <span class="questbook__eyebrow" id="quest-chapter">CHAPTER 1 · THE FIRST SPARK</span>
-        <h2 id="questbook-title">The Journey</h2>
-        <p id="quest-copy">Every spin writes another page in your legend.</p>
+        <span class="questbook__eyebrow" id="quest-chapter">CULTURE 1 · FIRST DIVISION</span>
+        <h2 id="questbook-title">The Culture Log</h2>
+        <p id="quest-copy">Every spin writes another line in the log.</p>
       </div>
       <span class="questbook__counter" id="quest-counter">0 / 5</span>
     </div>
-    <div class="questbar" role="progressbar" aria-label="Quest progress" aria-valuemin="0"
+    <div class="questbar" role="progressbar" aria-label="Culture progress" aria-valuemin="0"
          aria-valuemax="100" aria-valuenow="0">
       <div class="questbar__fill" id="quest-fill"></div>
     </div>
@@ -72,7 +92,7 @@
         <button class="btn btn--ghost" id="boss-action" type="button" disabled>Locked</button>
       </div>
       <div class="sidequests">
-        <span class="sidequests__label">SIDE QUESTS · WAGER ONE TOTAL BET</span>
+        <span class="sidequests__label">SIDE CULTURES · WAGER ONE TOTAL BET</span>
         <button class="btn btn--sidequest" id="memory-game" type="button">
           <span aria-hidden="true">🔮</span> Rune Recall <small>LV 3</small>
         </button>
@@ -90,16 +110,12 @@
   </details>
 
   <section class="cabinet">
-    <div class="marquee">
-      <div class="marquee__text" id="marquee">Press spin to play</div>
-    </div>
-
     <div class="grid" id="grid">
       <div class="boss-backdrop" id="boss-backdrop" aria-hidden="true">
         <img class="boss-backdrop__image" id="boss-backdrop-image" alt="" hidden>
         <span id="boss-backdrop-glyph">🐉</span>
       </div>
-      <div class="reels" id="reels" role="group" aria-label="Slot reels"></div>
+      <div class="reels" id="reels" role="group" aria-label="Specimen reels"></div>
       <svg class="paylines" id="paylines" aria-hidden="true"></svg>
     </div>
 
@@ -107,14 +123,18 @@
   </section>
 
   <section class="controls">
+    <div class="marquee">
+      <div class="marquee__text" id="marquee">Spin to feed the culture</div>
+    </div>
+
     <div class="bossbar bossbar--below-reels" id="bossbar" hidden>
       <div class="bossbar__fill" id="boss-fill"></div>
       <span id="boss-hp"></span>
     </div>
 
-    <div class="controls__status" aria-label="Current balance and level">
-      <span>Balance <strong><span id="controls-balance-amount">$10.00</span></strong></span>
-      <span>Level <strong id="controls-level">1</strong></span>
+    <div class="controls__status" aria-label="Current biomass and strain">
+      <span>Biomass <strong><span id="controls-balance-amount">$10.00</span></strong></span>
+      <span>Strain <strong id="controls-level">1</strong></span>
     </div>
     <div class="linepick">
       <span class="linepick__label">Lines</span>
@@ -127,9 +147,9 @@
         <span class="bet__label">Bet / line</span>
         <span class="bet__value" id="bet">$0.01</span>
         <span class="bet__total" id="bet-total">$0.08 total</span>
-        <button class="btn btn--max" id="bet-max" type="button" aria-label="Set maximum bet">MAX BET</button>
       </div>
       <button class="btn btn--step" id="bet-up" aria-label="Increase bet">+</button>
+      <button class="btn btn--max" id="bet-max" type="button" aria-label="Set maximum bet">MAX</button>
     </div>
 
     <button class="btn btn--spin" id="spin">SPIN</button>
@@ -137,59 +157,120 @@
     <div class="aux">
       <button class="btn btn--toggle" id="auto" aria-pressed="false">Auto <span id="auto-count"></span></button>
       <button class="btn btn--toggle" id="sound" aria-pressed="false">Sound: off</button>
-      <button class="btn btn--toggle" id="help">Paytable</button>
-      <button class="btn btn--toggle" id="reset">Reset</button>
+      <button class="btn btn--toggle" id="help">Index</button>
+      <button class="btn btn--toggle" id="reset">Wipe</button>
     </div>
   </section>
 
   <section class="paytable" id="paytable" hidden>
     <div class="paytable__heading">
-      <h2>Paytable</h2>
+      <h2>Specimen Index</h2>
       <button class="btn paytable__close" id="close-paytable" type="button">Close</button>
     </div>
     <p class="paytable__note" id="paytable-note"></p>
     <ul class="paylist" id="paylist"></ul>
-    <h3 class="paytable__sub">Wild tiers</h3>
+    <h3 class="paytable__sub">Mutations</h3>
     <ul class="wildlist" id="wildlist"></ul>
-    <h3 class="paytable__sub">Paylines</h3>
+    <h3 class="paytable__sub">Tissue lines</h3>
     <div class="linegrid" id="linegrid"></div>
   </section>
 
-  <footer class="keys">Space / Enter to spin &middot; ↑ ↓ to change bet &middot; Each cabinet keeps its own level and XP</footer>
+  <footer class="keys">Space spin &middot; ↑ ↓ bet &middot; one culture, fourteen strains</footer>
 </main>
 
-<dialog class="boss-prompt" id="boss-prompt" aria-labelledby="boss-prompt-title"
+<dialog class="solitaire-dialog tp-screen" id="solitaire-dialog" aria-labelledby="solitaire-title">
+  <div class="tp-fx" aria-hidden="true"></div>
+  <div class="solitaire">
+    <header class="solitaire__header">
+      <div>
+        <span class="solitaire__eyebrow">THE QUIET DISH</span>
+        <h2 id="solitaire-title">Solitaire</h2>
+      </div>
+      <button class="btn btn--ghost" id="solitaire-close" type="button" aria-label="Close solitaire">Close</button>
+    </header>
+    <div class="solitaire__toolbar">
+      <label for="solitaire-mode">Variant</label>
+      <select id="solitaire-mode">
+        <option value="klondike">Classic (Klondike)</option>
+        <option value="spider">Spider (1 suit)</option>
+        <option value="pyramid">Pyramid</option>
+      </select>
+      <button class="btn btn--sidequest" id="solitaire-new" type="button">New deal</button>
+      <button class="btn btn--ghost" id="solitaire-undo" type="button" disabled>Undo</button>
+      <span class="solitaire__moves" id="solitaire-moves" aria-live="polite">Moves: 0</span>
+    </div>
+    <p class="solitaire__status" id="solitaire-status" role="status" aria-live="polite"></p>
+    <div class="solitaire__board" id="solitaire-board"></div>
+  </div>
+</dialog>
+
+<dialog class="lucid-dialog tp-screen" id="lucid-dialog" aria-labelledby="lucid-title">
+  <div class="tp-fx" aria-hidden="true"></div>
+  <div class="lucid">
+    <header class="lucid__header">
+      <div>
+        <span class="solitaire__eyebrow" id="lucid-tier">EASY · LEVEL 1 · 5 × 5</span>
+        <h2 id="lucid-title">Lucid Circuit</h2>
+      </div>
+      <button class="btn btn--ghost" id="lucid-close" type="button" aria-label="Close Lucid Circuit">Close</button>
+    </header>
+    <div class="lucid__toolbar">
+      <p id="lucid-instructions">Route CYAN → VIOLET through one prism. Gates pass only violet; one branch is a decoy.</p>
+      <button class="btn btn--sidequest" id="lucid-new" type="button">New circuit</button>
+      <button class="btn btn--ghost" id="lucid-undo" type="button" disabled>Undo</button>
+      <span class="lucid__moves" id="lucid-moves" aria-live="polite">Rotations: 0</span>
+    </div>
+    <div class="lucid__legend" aria-label="Circuit components">
+      <span><i class="lucid__legend-dot is-cyan"></i>CYAN SOURCE</span>
+      <span><i class="lucid__legend-dot is-prism">◈</i>PHASE PRISM +1</span>
+      <span><i class="lucid__legend-dot is-gate-violet">V</i>VIOLET GATE</span>
+      <span id="lucid-amber-gate-legend" hidden><i class="lucid__legend-dot is-gate-amber">A</i>AMBER GATE</span>
+      <span><i class="lucid__legend-dot is-beacon">✧</i><span id="lucid-beacon-legend">VIOLET BEACON</span></span>
+    </div>
+    <p class="lucid__status" id="lucid-status" role="status" aria-live="polite"></p>
+    <div class="lucid__board" id="lucid-board" aria-label="Five by five beginner phase circuit"></div>
+  </div>
+</dialog>
+
+<dialog class="boss-prompt tp-screen" id="boss-prompt" aria-labelledby="boss-prompt-title"
         aria-describedby="boss-prompt-copy">
+  <div class="tp-fx" aria-hidden="true"></div>
   <div class="boss-prompt__mark" id="boss-prompt-glyph" aria-hidden="true">🐉</div>
   <span class="boss-prompt__gate" id="boss-prompt-gate">BOSS GATE · LV 5</span>
   <h2 id="boss-prompt-title">The Ember Wyrm</h2>
-  <p id="boss-prompt-copy">You reached the gate. Would you like to challenge this boss now?</p>
+  <p id="boss-prompt-copy">You reached the gate. Break this specimen now?</p>
   <div class="boss-prompt__actions">
-    <button class="btn boss-prompt__fight" id="boss-prompt-fight" type="button">Fight boss</button>
+    <button class="btn boss-prompt__fight" id="boss-prompt-fight" type="button">Fight</button>
     <button class="btn btn--ghost boss-prompt__later" id="boss-prompt-later" type="button">Later</button>
   </div>
 </dialog>
 
 <div class="overlay" id="overlay" hidden>
-  <div class="overlay__hud" aria-label="Current balance and level">
+  <div class="overlay__hud" aria-label="Current biomass and strain">
     <div class="overlay__hud-item">
-      <span>Balance</span>
+      <span>Biomass</span>
       <strong id="overlay-balance">$10.00</strong>
     </div>
     <div class="overlay__hud-item">
-      <span>Level</span>
+      <span>Strain</span>
       <strong id="overlay-level">1</strong>
     </div>
   </div>
-  <div class="minigame" id="minigame" role="dialog" aria-modal="true" aria-label="Mini game"></div>
+  <div class="minigame tp-screen" id="minigame" role="dialog" aria-modal="true" aria-label="Mini game"></div>
 </div>
 
 <div class="toast" id="toast" hidden></div>
 
 <script src="js/audio.js"></script>
-<script src="js/model.js?v=9"></script>
+<script src="js/model.js?v=10"></script>
 <script src="js/minigames.js?v=8"></script>
-<script src="js/slots.js?v=21"></script>
+<script src="js/slots.js?v=22"></script>
+<script src="js/solitaire.js?v=2"></script>
+<script src="js/lucid-circuit.js?v=3"></script>
 <script src="js/pwa.js"></script>
+<script type="module">
+  import { initReveals } from "./js/reveal.js";
+  initReveals(document);
+</script>
 </body>
 </html>

@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Neon Reels — Level Up Slots",
-  "short_name": "Neon Reels",
-  "description": "A neon-themed, mobile-friendly slot game.",
+  "name": "Neon Reels — XENO Specimen Reels",
+  "short_name": "Xeno Reels",
+  "description": "Fourteen specimen cabinets of one alien culture. XENO theme.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0b0615",
-  "background_color": "#0b0615",
+  "theme_color": "#0b0612",
+  "background_color": "#0b0612",
   "icons": [
     {
       "src": "./icons/icon-192.png",
